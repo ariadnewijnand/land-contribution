@@ -34,6 +34,10 @@
     button,summary { -webkit-tap-highlight-color:transparent; cursor:pointer; }
     button { touch-action:manipulation; }
     button:disabled { opacity:.5; cursor:wait; }
+    .form-success { background:var(--banner-ok); color:var(--ok); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin:10px 0 12px; font-size:14px; font-weight:600; }
+    .save-toast { position:fixed; left:16px; right:16px; bottom:calc(86px + env(safe-area-inset-bottom)); z-index:40; border-radius:12px; padding:13px 14px; font-size:14px; font-weight:600; border:1px solid var(--line); box-shadow:0 8px 28px rgba(0,0,0,.22); max-width:640px; margin:0 auto; }
+    .save-toast.ok { background:var(--banner-ok); color:var(--ok); }
+    .save-toast.bad { background:var(--banner-bad); color:var(--bad); }
     :focus-visible { outline:2px solid var(--ok); outline-offset:4px; }
     h1,h2,h3,p { margin:0; }
     h1 { font-size:28px; line-height:1.2; font-weight:650; letter-spacing:-.8px; margin-top:5px; }
@@ -252,6 +256,8 @@
     pay: { amount: '', paidOn: '', note: '', monthKey: '' },
     adminPay: { personId: '', amount: '', paidOn: '', note: '', monthKey: '' },
     adminPayKey: '',
+    formSuccess: '',
+    formSuccessOn: '',
     ledgerForm: { id: '', date: '', description: '', zar: '', monthKey: '', entryType: 'transfer' },
     monthChoice: '',
     splitForm: null
@@ -454,7 +460,7 @@
   }
   function render(opts) {
     var keep = opts && opts.keepScroll ? window.scrollY : 0;
-    document.getElementById('app').innerHTML = view();
+    document.getElementById('app').innerHTML = view() + toastHtml();
     if (keep) window.scrollTo(0, keep);
     var buttons = document.querySelectorAll('#demo button');
     for (var i = 0; i < buttons.length; i++) {
@@ -467,6 +473,32 @@
     if (state.error) html += '<div class="banner bad" role="alert">' + esc(state.error) + '<button class="secondary" type="button" data-action="retry">Try again</button></div>';
     if (state.notice) html += '<div class="banner ok" role="status">' + esc(state.notice) + '</div>';
     return html;
+  }
+  function monthTitle(monthKey) {
+    var months = (state.boot && state.boot.months) || [];
+    for (var i = 0; i < months.length; i++) {
+      if (months[i].monthKey === monthKey) return months[i].label;
+    }
+    var labeled = paymentMonthLabel(monthKey);
+    return labeled.indexOf('For ') === 0 ? labeled.slice(4) : labeled;
+  }
+  function amountLabel(raw) {
+    var n = Number(String(raw == null ? '' : raw).replace(/,/g, '').trim());
+    if (!isFinite(n)) return String(raw || '');
+    return usd(Math.round(n * 100));
+  }
+  function formStatusHtml(kind) {
+    var html = '';
+    if (state.formSuccess && (!kind || !state.formSuccessOn || state.formSuccessOn === kind)) {
+      html += '<p class="form-success" role="status">' + esc(state.formSuccess) + '</p>';
+    }
+    if (state.error) html += '<p class="field-error" role="alert">' + esc(state.error) + '</p>';
+    return html;
+  }
+  function toastHtml() {
+    if (state.formSuccess) return '<div class="save-toast ok" role="status">' + esc(state.formSuccess) + '</div>';
+    if (state.error && state.busy === false) return '<div class="save-toast bad" role="alert">' + esc(state.error) + '</div>';
+    return '';
   }
   function header() {
     var viewer = state.boot && state.boot.viewer;
@@ -712,11 +744,12 @@
         (item.note ? '<p>' + esc(item.note) + '</p>' : '') + '</article>';
     }
     return header() + banner() + paymentDetailsCard() + '<section class="card"><h2>I\'ve sent money</h2><p class="hint">It stays pending until Ari confirms it. Only confirmed amounts count.</p>' +
+      formStatusHtml('pay') +
       '<form data-form="pay"><label for="monthKey">This payment is for</label><select id="monthKey" name="monthKey">' + options + '</select>' +
       '<label for="amount">Amount in dollars</label><input id="amount" name="amount" inputmode="decimal" autocomplete="off" placeholder="200.00" value="' + esc(state.pay.amount || '') + '"' + (state.busy ? ' disabled' : '') + '>' +
       '<label for="paidOn">Date you sent it</label><input id="paidOn" name="paidOn" type="date" value="' + esc(state.pay.paidOn || todaySast()) + '"' + (state.busy ? ' disabled' : '') + '>' +
       '<label for="note">Note, optional</label><input id="note" name="note" maxlength="140" autocomplete="off" placeholder="Short note, only you and Ari" value="' + esc(state.pay.note || '') + '"' + (state.busy ? ' disabled' : '') + '>' +
-      '<p class="tiny">The group list shows the amount, not this note.</p><button class="primary" type="submit"' + (state.busy ? ' disabled' : '') + '>I\'ve sent this</button></form></section>' +
+      '<p class="tiny">The group list shows the amount, not this note.</p><button class="primary" type="submit"' + (state.busy ? ' disabled' : '') + '>' + (state.busy ? 'Saving…' : 'I\'ve sent this') + '</button></form></section>' +
       lateForm() + '<section class="sheet"><h2>Your history</h2>' + (rows || '<p>Nothing logged yet.</p>') + '</section>' + nav();
   }
   function companySplitHtml(ledger) {
@@ -816,7 +849,7 @@
     }
     html += '<button class="split-extra" type="button" data-action="add-split-row" data-id="' + esc(pay.id) + '">Add another person</button>';
     if (state.error) html += '<p class="field-error">' + esc(state.error) + '</p>';
-    html += '<button class="primary" type="button" data-action="confirm-split" data-id="' + esc(pay.id) + '"' + (state.busy ? ' disabled' : '') + '>Confirm split</button>';
+    html += '<button class="primary" type="button" data-action="confirm-split" data-id="' + esc(pay.id) + '"' + (state.busy ? ' disabled' : '') + '>' + (state.busy ? 'Saving…' : 'Confirm split') + '</button>';
     html += '<button class="secondary" type="button" data-action="cancel-split" data-id="' + esc(pay.id) + '">Cancel</button></form>';
     return html;
   }
@@ -837,7 +870,7 @@
         '<p class="pay-month"><span class="tag">' + esc(paymentMonthLabel(pay.monthKey)) + '</span><span>sent ' + esc(prettyDate(pay.paidOn)) + '</span></p>' +
         (pay.note ? '<p>' + esc(pay.note) + '</p>' : '') +
         (mismatch ? '<p class="month-mismatch">⚠️ Note mentions ' + esc(mismatch) + '</p>' : '') +
-        '<div class="split"><button class="primary" type="button" data-action="confirm-pay" data-id="' + esc(pay.id) + '">Confirm</button><button class="danger" type="button" data-action="reject-pay" data-id="' + esc(pay.id) + '">Reject</button></div>' +
+        '<div class="split"><button class="primary" type="button" data-action="confirm-pay" data-id="' + esc(pay.id) + '"' + (state.busy ? ' disabled' : '') + '>' + (state.busy ? 'Saving…' : 'Confirm') + '</button><button class="danger" type="button" data-action="reject-pay" data-id="' + esc(pay.id) + '"' + (state.busy ? ' disabled' : '') + '>' + (state.busy ? 'Saving…' : 'Reject') + '</button></div>' +
         splitFormHtml(pay, admin) + '</article>';
     }
     var people = '';
@@ -891,6 +924,7 @@
     }
     var adminPayForm = '<section class="card"><h2>Log a payment for someone</h2>' +
       '<p class="hint">Use this when someone cannot log it themselves. It is saved as confirmed straight away, and they will not get a Telegram message.</p>' +
+      formStatusHtml('admin-pay') +
       '<form data-form="admin-pay"><label for="adminPerson">Who paid</label><select id="adminPerson" name="personId" required>' +
       '<option value="">Choose a person</option>' + adminPeople + '</select>' +
       '<label for="adminMonthKey">This payment is for</label><select id="adminMonthKey" name="monthKey">' + adminMonths + '</select>' +
@@ -898,9 +932,9 @@
       '<label for="adminPaidOn">Date they sent it</label><input id="adminPaidOn" name="paidOn" type="date" value="' + esc(state.adminPay.paidOn || todaySast()) + '"' + (state.busy ? ' disabled' : '') + '>' +
       '<label for="adminNote">Note, optional</label><input id="adminNote" name="note" maxlength="140" autocomplete="off" placeholder="Short note, only you see this" value="' + esc(state.adminPay.note || '') + '"' + (state.busy ? ' disabled' : '') + '>' +
       '<p class="tiny">No late note is needed here. If they will be late with the rest of the month, ask Lucas to add one for them. It clears once the month is paid in full.</p>' +
-      '<button class="primary" type="submit"' + (state.busy ? ' disabled' : '') + '>Save as confirmed</button></form></section>';
+      '<button class="primary" type="submit"' + (state.busy ? ' disabled' : '') + '>' + (state.busy ? 'Saving…' : 'Save as confirmed') + '</button></form></section>';
     return header() + banner() + '<section class="sheet"><h2>Names waiting</h2>' + (claims || '<p>Nobody is waiting.</p>') + '</section>' +
-      '<section class="sheet"><h2>Payments waiting</h2>' + (pays || '<p>No payments waiting.</p>') + '</section>' +
+      '<section class="sheet"><h2>Payments waiting</h2>' + formStatusHtml('admin') + (pays || '<p>No payments waiting.</p>') + '</section>' +
       adminPayForm +
       '<section class="sheet"><h2>Late payments</h2>' + (lateRows || '<p>No delays flagged.</p>') + '</section>' + notificationSettings(admin) +
       '<section class="card"><h2>Rand rate</h2><p class="hint">1 rand equals this many dollars. It is a fixed number, not the bank rate.</p><form data-form="fx"><label for="fx">Rate</label><input id="fx" name="rate" value="' + esc(state.boot.fx || '0.0605') + '"><button class="primary" type="submit">Save rate</button></form></section>' +
@@ -996,7 +1030,7 @@
     }
     if (res.state === 'ready') hydrateAdmin(res);
     if (state.tab === 'company' && res.state === 'ready') return loadLedger();
-    render();
+    render({ keepScroll: window.scrollY > 0 });
     postParent({ type: 'lc-ready' });
   }
   function cacheUserId() {
@@ -1108,19 +1142,34 @@
       else render({ keepScroll: true });
     }, failNet);
   }
-  function saved(promise, flash) {
+  function beginSave(kind) {
     state.busy = true;
     state.error = '';
+    state.formSuccess = '';
+    state.formSuccessOn = kind || '';
     render({ keepScroll: true });
+  }
+  function showSaveError(message) {
+    state.busy = false;
+    state.error = message || 'That did not save.';
+    render({ keepScroll: true });
+  }
+  function showSaveOk(message, kind) {
+    if (kind) state.formSuccessOn = kind;
+    state.error = '';
+    state.flash = message;
+    state.notice = message;
+    state.formSuccess = message;
+    refresh();
+  }
+  function saved(promise, flash, kind) {
+    beginSave(kind || 'admin');
     promise.then(function (res) {
-      state.busy = false;
       if (!res || !res.ok) {
-        state.error = (res && res.message) || 'That did not save.';
-        render({ keepScroll: true });
+        showSaveError((res && res.message) || 'That did not save.');
         return;
       }
-      state.flash = flash || res.message || 'Saved.';
-      refresh();
+      showSaveOk(flash || res.message || 'Saved.', kind || 'admin');
     }, failNet);
   }
   function valuesOf(form) {
@@ -1146,19 +1195,14 @@
     var shares = sharesFromValues(values);
     var paymentId = values.paymentId || (state.splitForm && state.splitForm.paymentId) || '';
     state.splitForm = { paymentId: paymentId, shares: shares };
-    state.busy = true;
-    state.error = '';
-    render({ keepScroll: true });
+    beginSave('admin');
     call('apiSplitPayment', state.initData, { paymentId: paymentId, shares: shares }).then(function (res) {
-      state.busy = false;
       if (!res || !res.ok) {
-        state.error = (res && res.message) || 'That did not save.';
-        render({ keepScroll: true });
+        showSaveError((res && res.message) || 'That did not save.');
         return;
       }
       state.splitForm = null;
-      state.flash = 'Payment split and confirmed.';
-      refresh();
+      showSaveOk('Payment split and confirmed.', 'admin');
     }, failNet);
   }
   function onSubmit(event) {
@@ -1178,9 +1222,7 @@
       };
       if (!state.payKey) state.payKey = newKey();
       var key = state.payKey;
-      state.busy = true;
-      state.error = '';
-      render({ keepScroll: true });
+      beginSave('pay');
       call('apiSubmitPayment', state.initData, {
         amountUsd: values.amount,
         paidOn: values.paidOn,
@@ -1188,16 +1230,13 @@
         note: values.note,
         idempotencyKey: key
       }).then(function (res) {
-        state.busy = false;
         if (!res || !res.ok) {
-          state.error = (res && res.message) || 'That did not save.';
-          render({ keepScroll: true });
+          showSaveError((res && res.message) || 'That did not save.');
           return;
         }
         state.pay = { amount: '', paidOn: '', note: '', monthKey: values.monthKey };
         state.payKey = '';
-        state.flash = 'Saved. It stays pending until Ari confirms it.';
-        refresh();
+        showSaveOk('Saved ✓ ' + amountLabel(values.amount) + ' for ' + monthTitle(values.monthKey) + '. It stays pending until Ari confirms it.', 'pay');
       }, failNet);
       return;
     }
@@ -1211,9 +1250,7 @@
       };
       if (!state.adminPayKey) state.adminPayKey = newKey();
       var adminKey = state.adminPayKey;
-      state.busy = true;
-      state.error = '';
-      render({ keepScroll: true });
+      beginSave('admin-pay');
       call('apiAdminLogPayment', state.initData, {
         personId: values.personId,
         amountUsd: values.amount,
@@ -1222,17 +1259,14 @@
         note: values.note,
         idempotencyKey: adminKey
       }).then(function (res) {
-        state.busy = false;
         if (!res || !res.ok) {
-          state.error = (res && res.message) || 'That did not save.';
-          render({ keepScroll: true });
+          showSaveError((res && res.message) || 'That did not save.');
           return;
         }
         state.adminPay = { personId: values.personId, amount: '', paidOn: '', note: '', monthKey: values.monthKey };
         state.adminPayKey = '';
         var who = res.personName || 'them';
-        state.flash = 'Saved and confirmed for ' + who + '.';
-        refresh();
+        showSaveOk('Saved ✓ ' + amountLabel(values.amount) + ' for ' + who + ', ' + monthTitle(values.monthKey), 'admin-pay');
       }, failNet);
       return;
     }
@@ -1252,11 +1286,11 @@
       var current = state.boot.admin.settings || {};
       if ((values.sendMemberReminders && !current.sendMemberReminders || values.sendGroupSummary && !current.sendGroupSummary) &&
           !window.confirm('Turn on the selected messages using the wording shown here? Members may receive reminders, and the group may receive monthly totals.')) return;
-      state.busy = true; state.error = ''; render({ keepScroll: true });
+      beginSave('admin');
       call('apiSaveSettings', state.initData, values).then(function (res) {
-        state.busy = false;
-        if (!res || !res.ok) { state.error = res && res.message || 'Settings did not save.'; render({ keepScroll: true }); return; }
-        state.settingsDraft = null; state.flash = 'Payment details and message settings saved.'; refresh();
+        if (!res || !res.ok) { showSaveError((res && res.message) || 'Settings did not save.'); return; }
+        state.settingsDraft = null;
+        showSaveOk('Payment details and message settings saved.', 'admin');
       }, failNet);
       return;
     }
