@@ -1,0 +1,1448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0f0f10">
+  <title>Land Contribution</title>
+  <style>
+
+    [hidden]{display:none !important;}
+    :root {
+      color-scheme: dark;
+      --bg:#0f0f10; --text:#f2f2f3; --hint:#a1a1a7;
+      --btn:#3f9e6e; --btn-text:#fff; --card:#1c1c1e; --secondary:#27272b;
+      --line:rgba(255,255,255,.08); --ok:#80cba3; --warn:#d5ad90; --bad:#dda29b;
+      --banner-ok:rgba(63,158,110,.14); --banner-bad:rgba(189,124,108,.13);
+      --track:#303034; --pill:#2b2b30; --green-tint:rgba(63,158,110,.15);
+    }
+    :root[data-theme="light"] {
+      color-scheme:light;
+      --bg:#f4f5f3; --text:#242825; --hint:#6c736e;
+      --btn:#387c58; --btn-text:#fff; --card:#fff; --secondary:#f0f2ee;
+      --line:rgba(30,48,37,.10); --ok:#32744f; --warn:#916547; --bad:#a36258;
+      --banner-ok:#eaf3eb; --banner-bad:#f6eae5; --track:#e5e9e3;
+      --pill:#ecefea; --green-tint:#e5f1e8;
+    }
+    * { box-sizing:border-box; }
+    html,body { margin:0; padding:0; }
+    body { min-height:100vh; background:var(--bg); color:var(--text);
+      font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+      font-size:14px; line-height:1.5; -webkit-font-smoothing:antialiased; }
+    button,input,select,textarea { font:inherit; color:inherit; }
+    button,summary { -webkit-tap-highlight-color:transparent; cursor:pointer; }
+    button { touch-action:manipulation; }
+    button:disabled { opacity:.5; cursor:wait; }
+    :focus-visible { outline:2px solid var(--ok); outline-offset:4px; }
+    h1,h2,h3,p { margin:0; }
+    h1 { font-size:28px; line-height:1.2; font-weight:650; letter-spacing:-.8px; margin-top:5px; }
+    h2 { font-size:18px; line-height:1.35; font-weight:600; letter-spacing:-.35px; }
+    h3 { font-size:15px; line-height:1.4; font-weight:600; }
+    p + p { margin-top:8px; }
+    section > p:not(.tiny):not(.kicker):not(.received):not(.lede) { margin-top:10px; }
+    #app { max-width:640px; margin:auto; padding:24px 16px calc(102px + env(safe-area-inset-bottom)); }
+    .kicker { font-size:10px; color:var(--hint); letter-spacing:.13em; font-weight:600; text-transform:uppercase; }
+    .lede,.hint { color:var(--hint); }
+    .lede { font-size:13px; margin-top:8px; }
+    .hint { font-size:13px; }
+    .tiny { color:var(--hint); font-size:11px; line-height:1.6; margin-top:6px; }
+    .viewer { margin-top:12px; font-size:12px; color:var(--hint); }
+    .viewer summary { display:flex; align-items:center; gap:8px; list-style:none; width:fit-content; }
+    .viewer summary::after { content:"⌄"; font-size:12px; }
+    .viewer summary::-webkit-details-marker { display:none; }
+    .viewer .tag { padding:2px 8px; font-size:10px; }
+    .viewer[open] { padding-bottom:4px; }
+    .card,.sheet { margin-top:16px; padding:18px 16px; border:1px solid var(--line); border-radius:16px; background:var(--card); }
+    .months { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; margin:16px 0 14px; padding:1px 0 3px; }
+    .months::-webkit-scrollbar { display:none; }
+    .months button,.chip { background:transparent; border:1px solid var(--line); border-radius:10px; min-height:38px; padding:7px 12px; color:var(--hint); white-space:nowrap; font-size:12px; }
+    .months button[aria-pressed="true"] { color:var(--text); background:var(--secondary); border-color:transparent; font-weight:600; }
+    .section-heading { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:14px; }
+    .section-heading .tiny { margin:0; }
+    .month-summary { margin-top:0; }
+    .month-summary > .kicker { margin-bottom:10px; }
+    .number-tiles { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .number-tile { min-width:0; border:1px solid var(--line); background:var(--card); border-radius:16px; padding:16px 14px; }
+    .number-label { color:var(--hint); font-size:12px; display:block; margin-bottom:7px; }
+    .big-number { font-size:clamp(23px,6.5vw,32px); font-weight:600; letter-spacing:-.8px; line-height:1.25; font-variant-numeric:tabular-nums; }
+    .number-tile.received-tile .big-number { color:var(--ok); }
+    .bar { background:var(--track); height:7px; border-radius:99px; overflow:hidden; margin:16px 0 9px; }
+    .bar > span { display:block; height:100%; background:#3f9e6e; border-radius:inherit; }
+    .progress-caption { display:flex; align-items:center; justify-content:space-between; gap:10px; color:var(--hint); font-size:11px; }
+    .progress-caption b { font-weight:600; color:var(--text); }
+    .stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:15px; }
+    .stat { padding:12px; background:var(--secondary); border-radius:11px; min-width:0; }
+    .stat b { display:block; font-size:17px; font-weight:600; font-variant-numeric:tabular-nums; letter-spacing:-.3px; }
+    .stat span { display:block; margin-top:2px; font-size:11px; color:var(--hint); }
+    .secondary-stats { background:var(--card); border:1px solid var(--line); border-radius:12px; margin-top:14px; padding:12px 14px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+    .secondary-stats .stat { padding:0; border-radius:0; background:transparent; }
+    .secondary-stats .stat b { font-size:15px; }
+    .secondary-stats .stat span { font-size:10px; }
+    .running-total { font-size:11px; color:var(--hint); margin:10px 2px 0; }
+    .running-total b { font-weight:500; color:var(--text); }
+    .my-card { margin-top:16px; }
+    .my-card .section-heading { margin-bottom:0; }
+    .my-amounts { display:flex; justify-content:space-between; gap:12px; margin:12px 0 10px; }
+    .my-amounts div { flex:1; }
+    .my-amounts span { display:block; color:var(--hint); font-size:11px; margin-bottom:4px; }
+    .my-amounts b { font-size:21px; font-weight:600; letter-spacing:-.4px; }
+    .my-amounts div:last-child b { color:var(--ok); }
+    .instalments { border-top:1px solid var(--line); padding-top:12px; margin-top:14px; }
+    .instalments h3 { font-size:13px; margin-bottom:4px; }
+    .payment-option { margin:10px 0 12px; padding:10px 12px; background:var(--secondary); border-radius:10px; }
+    .payment-option-label { display:block; font-size:11px; color:var(--hint); font-weight:500; }
+    .payment-option p { margin-top:3px; font-size:13px; }
+    .payment-option p b { font-weight:600; }
+    .instalment-option-label { margin:8px 0 2px; }
+    .instalment-list { list-style:none; padding:0; margin:0; }
+    .instalment-row { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:5px 10px; padding:9px 0; border-bottom:1px solid var(--line); }
+    .instalment-row:last-child { border-bottom:0; }
+    .instalment-date { font-size:13px; font-variant-numeric:tabular-nums; }
+    .instalment-date b { font-weight:600; }
+    .instalment-status { font-size:11px; white-space:nowrap; }
+    .instalment-status.covered { color:var(--ok); }
+    .instalment-status.pending-covered { color:var(--warn); }
+    .instalment-status.overdue { color:var(--bad); }
+    .instalment-status.next-due { color:var(--text); }
+    .instalment-status.upcoming { color:var(--hint); }
+    .schedule { margin-top:12px; font-size:11px; color:var(--hint); }
+    .schedule summary { min-height:30px; display:flex; align-items:center; gap:7px; list-style:none; }
+    .schedule summary::after { content:"⌄"; }
+    .schedule summary::-webkit-details-marker { display:none; }
+    .schedule p { margin-top:8px; line-height:1.7; }
+    .row { display:flex; justify-content:space-between; gap:12px; align-items:baseline; }
+    .tag { display:inline-flex; align-items:center; justify-content:center; white-space:nowrap; font-size:11px; line-height:1.5; padding:4px 9px; font-weight:500; border-radius:99px; color:var(--hint); background:var(--pill); }
+    .ok { color:var(--ok); }
+    .tag.ok { background:var(--green-tint); }
+    .warn,.pending { color:var(--warn); }
+    .tag.warn { color:var(--hint); background:var(--pill); }
+    .bad { color:var(--bad); }
+    .late-pill { white-space:normal; max-width:112px; text-align:center; line-height:1.3; }
+    .late-note { grid-column:1 / -1; margin:2px 0 0; font-size:12px; line-height:1.45; color:var(--hint); font-weight:400; white-space:normal; overflow-wrap:anywhere; }
+    .my-card .late-note { margin-top:10px; }
+    .field-error { color:var(--bad); font-size:12px; margin-top:7px; line-height:1.4; }
+    .payment-details a { color:var(--ok); text-decoration:underline; }
+    .iban-line { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:5px 0; }
+    .copy-iban { background:var(--secondary); border:1px solid var(--line); border-radius:8px; padding:5px 9px; min-height:32px; font-size:11px; }
+    .payment-details { white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; margin-top:12px; user-select:text; }
+    .switch-label { display:flex; gap:10px; align-items:flex-start; line-height:1.5; }
+    .switch-label input { width:18px; min-height:18px; flex-shrink:0; margin-top:1px; }
+    .tag.bad { background:var(--banner-bad); }
+    .person { padding:16px 0; border-top:1px solid var(--line); }
+    .person:first-child { border-top:0; padding-top:0; }
+    .sheet > h2 { margin-bottom:16px; }
+    .people-sheet { padding:18px 12px 2px; }
+    .people-sheet .section-heading { padding:0 4px; margin-bottom:6px; }
+    .person-detail { border-top:1px solid var(--line); }
+    .person-detail > summary { min-height:65px; display:grid; grid-template-columns:minmax(58px,1fr) 28px auto auto 8px; gap:7px; align-items:center; list-style:none; padding:10px 3px; }
+    .person-detail > summary::-webkit-details-marker { display:none; }
+    .person-name { font-weight:500; font-size:13px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .mini-bar { height:4px; background:var(--track); border-radius:99px; overflow:hidden; }
+    .mini-bar span { display:block; height:100%; background:#3f9e6e; border-radius:inherit; }
+    .person-amount { font-size:11px; white-space:nowrap; font-variant-numeric:tabular-nums; letter-spacing:-.25px; }
+    .person-amount .due { color:var(--hint); }
+    .person-detail .tag { font-size:10px; padding:4px 7px; }
+    .chevron { width:6px; height:6px; border-right:1px solid var(--hint); border-bottom:1px solid var(--hint); transform:rotate(45deg); margin-top:-4px; }
+    .person-detail[open] .chevron { transform:rotate(225deg); margin-top:4px; }
+    .person-detail[open] > summary .person-name { white-space:normal; overflow:visible; }
+    .payment-detail { padding:0 6px 16px; }
+    .payment-detail > .tiny:first-child { margin-top:0; }
+    .payline { display:flex; justify-content:space-between; gap:10px; font-size:12px; border-top:1px solid var(--line); padding-top:10px; margin-top:10px; }
+    .payline > span:last-child { text-align:right; }
+    .payline small { display:block; margin-top:3px; font-size:10px; color:var(--hint); }
+    .payline.pending small { color:var(--warn); }
+    label { display:block; font-weight:500; font-size:12px; margin:16px 0 7px; }
+    input,select,textarea { width:100%; min-width:0; min-height:48px; border:1px solid var(--line); border-radius:10px; padding:11px 12px; background:var(--bg); font-size:16px; }
+    input[type="checkbox"] { accent-color:var(--btn); }
+    input[type="date"],input[type="month"] { -webkit-appearance:none; }
+    textarea { min-height:140px; resize:vertical; }
+    .primary,.secondary,.danger { width:100%; min-height:46px; border-radius:11px; border:1px solid transparent; margin-top:12px; font-size:13px; font-weight:600; padding:10px 12px; }
+    .primary { background:var(--btn); color:var(--btn-text); }
+    .secondary { background:var(--secondary); color:var(--text); border-color:var(--line); }
+    .danger { background:transparent; color:var(--bad); border-color:var(--line); }
+    .split { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    form .split { margin-top:8px; }
+    .pay-split { margin-top:14px; padding-top:12px; border-top:1px solid var(--line); }
+    .pay-split-share { margin-top:4px; }
+    .pay-split-share + .pay-split-share { margin-top:10px; padding-top:4px; border-top:1px dashed var(--line); }
+    .pay-split .split-extra { width:auto; min-height:36px; margin-top:8px; padding:0 4px; background:transparent; border:0; color:var(--ok); font-weight:500; }
+    .pay-split .split-remove { width:auto; min-height:36px; margin-top:8px; padding:0 4px; }
+    .banner { border-radius:12px; padding:13px 14px; margin-top:14px; font-size:13px; border:1px solid var(--line); }
+    .banner.bad { background:var(--banner-bad); color:var(--bad); }
+    .banner.ok { background:var(--banner-ok); color:var(--ok); }
+    .company-summary { margin-top:0; }
+    .company-summary .received { font-size:31px; letter-spacing:-.7px; font-weight:600; margin-top:3px; font-variant-numeric:tabular-nums; }
+    .company-total-usd { font-size:17px; color:var(--hint); margin-top:1px; }
+    .company-period { margin-top:14px; font-size:12px; color:var(--hint); }
+    .company-cumulative { padding-top:12px; margin-top:16px; border-top:1px solid var(--line); display:flex; flex-direction:column; gap:4px; }
+    .company-cumulative-label { font-size:11px; color:var(--hint); }
+    .company-cumulative-amount { font-size:13px; font-weight:500; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+    .company-split { margin-top:14px; display:flex; flex-direction:column; gap:10px; }
+    .company-split-row { display:flex; justify-content:space-between; align-items:flex-start; gap:14px; }
+    .company-split-label { font-size:12px; color:var(--hint); }
+    .company-split-amount { text-align:right; font-size:13px; font-weight:500; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+    .company-split-amount small { display:block; color:var(--hint); font-size:11px; font-weight:400; margin-top:3px; }
+    .company-still { padding-top:12px; margin-top:4px; border-top:1px solid var(--line); }
+    .company-still .company-split-label { font-weight:500; color:var(--text); }
+    .company-still-hint { font-size:11px; color:var(--hint); margin-top:6px; line-height:1.4; }
+    .transfer { padding:15px 0; border-top:1px solid var(--line); }
+    .transfer-main { display:flex; justify-content:space-between; align-items:flex-start; gap:14px; }
+    .transfer-date { font-size:10px; color:var(--hint); margin-bottom:4px; }
+    .transfer-description { font-size:13px; font-weight:500; line-height:1.5; }
+    .transfer-amount { text-align:right; flex-shrink:0; font-size:13px; font-variant-numeric:tabular-nums; font-weight:500; padding-top:2px; }
+    .transfer-amount small { display:block; color:var(--hint); font-size:11px; font-weight:400; margin-top:5px; }
+    .transfer-actions { display:flex; gap:6px; margin-top:9px; }
+    .transfer-actions button { width:auto; min-height:30px; padding:4px 12px; margin:0; font-size:10px; border-radius:8px; font-weight:500; }
+    .nav { position:fixed; left:0; right:0; bottom:0; z-index:10; display:flex; justify-content:center; background:var(--card); border-top:1px solid var(--line); padding:8px 8px calc(8px + env(safe-area-inset-bottom)); }
+    .nav button { flex:1; max-width:150px; min-height:49px; border:0; border-radius:11px; background:transparent; color:var(--hint); display:flex; flex-direction:column; gap:4px; align-items:center; justify-content:center; font-size:10px; }
+    .nav button svg { width:19px; height:19px; }
+    .nav button[aria-current="page"] { color:var(--ok); background:var(--green-tint); font-weight:600; }
+    .namebtn { text-align:left; }
+    #demo { display:flex; gap:6px; flex-wrap:wrap; align-items:center; background:var(--secondary); color:var(--hint); padding:8px 16px; }
+    #demo p { width:100%; font-size:10px; }
+    #demo button { background:var(--card); color:var(--hint); border:1px solid var(--line); padding:6px 10px; border-radius:8px; font-size:11px; }
+    #demo button[aria-pressed="true"] { color:var(--ok); }
+    @media (min-width:560px) { #app { padding-top:32px; } .person-detail > summary { grid-template-columns:minmax(90px,1fr) 80px auto auto 8px; gap:15px; } .person-name { font-size:14px; } .person-amount { font-size:12px; } .person-detail .tag { font-size:11px; } }
+    @media (max-width:359px) { #app { padding-left:12px; padding-right:12px; } .person-detail > summary { gap:5px; grid-template-columns:minmax(50px,1fr) 18px auto auto 6px; } .person-amount { font-size:9px; } .person-detail .tag { font-size:8px; padding:4px 5px; } }
+    .pay-month { display:flex; flex-wrap:wrap; align-items:center; gap:8px; color:var(--hint); font-size:12px; line-height:1.5; margin-top:8px; }
+    .pay-month .tag { color:var(--text); font-weight:600; }
+    .month-mismatch { color:var(--warn); background:var(--pill); font-size:12px; line-height:1.45; margin-top:8px; padding:6px 10px; border-radius:10px; }
+  </style>
+</head>
+<body>
+  <div id="demo" hidden>
+    <p>Fictional preview. These are not real contributions.</p>
+    <button type="button" data-who="ari">Ari, admin</button>
+    <button type="button" data-who="brandon">Brandon</button>
+    <button type="button" data-who="visitor">Visitor</button>
+  </div>
+  <div id="app">
+    <p class="lede">Opening the book…</p>
+  </div>
+  <script>window.__PREVIEW_DEMO__ = false;</script>
+  <!--PREVIEW_SHIM-->
+  <script async src="https://telegram.org/js/telegram-web-app.js" onload="window.dispatchEvent(new Event('meteornekTelegramReady'))"></script>
+  <script>
+(function () {
+  // The SDK is async: also apply/subscribe if it arrives after the first render.
+  window.addEventListener('meteornekTelegramReady', function () {
+    applyTheme();
+    var tg = window.Telegram && window.Telegram.WebApp;
+    if (tg && tg.onEvent) tg.onEvent('themeChanged', applyTheme);
+  });
+  var state = {
+    initData: '',
+    boot: null,
+    monthKey: '',
+    ledger: null,
+    tab: 'month',
+    loading: true,
+    freshBoot: false,
+    error: '',
+    notice: '',
+    flash: '',
+    offline: !navigator.onLine,
+    busy: false,
+    who: 'ari',
+    payKey: '',
+    late: { monthKey: '', expectedDate: '', note: '' },
+    lateError: '',
+    settingsDraft: null,
+    pay: { amount: '', paidOn: '', note: '', monthKey: '' },
+    ledgerForm: { id: '', date: '', description: '', zar: '', monthKey: '', entryType: 'transfer' },
+    monthChoice: '',
+    splitForm: null
+  };
+
+  function esc(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function usd(cents) { return money(cents, '$'); }
+  function zar(cents) { return money(cents, 'R'); }
+  function money(cents, symbol) {
+    var neg = cents < 0;
+    var abs = Math.abs(Math.round(Number(cents) || 0));
+    var frac = String(abs % 100);
+    if (frac.length < 2) frac = '0' + frac;
+    var grouped = String(Math.floor(abs / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return (neg ? '-' : '') + symbol + grouped + '.' + frac;
+  }
+  function moneyInput(cents) {
+    var abs = Math.abs(Math.round(Number(cents) || 0));
+    var frac = String(abs % 100);
+    if (frac.length < 2) frac = '0' + frac;
+    return Math.floor(abs / 100) + '.' + frac;
+  }
+  function shownDate(iso) {
+    return iso ? prettyDate(iso) : 'Date not recorded';
+  }
+  function prettyDate(iso) {
+    if (!iso) return '';
+    var names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return Number(iso.slice(8, 10)) + ' ' + names[Number(iso.slice(5, 7)) - 1] + ' ' + iso.slice(0, 4);
+  }
+  var MONTH_NAMES_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var MONTH_NAMES_NL = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
+  function paymentMonthLabel(monthKey) {
+    var key = String(monthKey || '');
+    if (!/^\d{4}-\d{2}$/.test(key)) return key;
+    var month = Number(key.slice(5, 7));
+    if (month < 1 || month > 12) return key;
+    return 'For ' + MONTH_NAMES_EN[month - 1] + ' ' + key.slice(0, 4);
+  }
+  function monthsMentionedInNote(note) {
+    var text = String(note || '').toLowerCase();
+    var found = [];
+    var seen = {};
+    for (var i = 0; i < 12; i++) {
+      var names = [MONTH_NAMES_EN[i].toLowerCase()];
+      if (MONTH_NAMES_NL[i] !== names[0]) names.push(MONTH_NAMES_NL[i]);
+      for (var n = 0; n < names.length; n++) {
+        var word = names[n];
+        var matched = false;
+        if (word === 'may' || word === 'mei') {
+          matched = new RegExp('(?:^|\\b)(?:for|voor|in)\\s+' + word + '\\b|' + word + '\\s*[,/\\-]?\\s*\\d{4}', 'i').test(text);
+        } else {
+          matched = new RegExp('\\b' + word + '\\b', 'i').test(text);
+        }
+        if (matched && !seen[i + 1]) {
+          seen[i + 1] = true;
+          found.push(i + 1);
+        }
+      }
+    }
+    return found;
+  }
+  function noteMonthMismatch(note, monthKey) {
+    var logged = Number(String(monthKey || '').slice(5, 7));
+    if (!note || logged < 1 || logged > 12) return '';
+    var mentioned = monthsMentionedInNote(note);
+    for (var i = 0; i < mentioned.length; i++) {
+      if (mentioned[i] !== logged) return MONTH_NAMES_EN[mentioned[i] - 1];
+    }
+    return '';
+  }
+  function prettyWhen(iso) {
+    if (!iso) return '';
+    try {
+      var parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Africa/Johannesburg',
+        day: 'numeric', month: 'short', year: 'numeric',
+        hour: 'numeric', minute: '2-digit', hour12: true
+      }).formatToParts(new Date(iso));
+      var bag = {};
+      for (var i = 0; i < parts.length; i++) if (parts[i].type !== 'literal') bag[parts[i].type] = parts[i].value;
+      return bag.day + ' ' + bag.month + ' ' + bag.year + ', ' + bag.hour + ':' + bag.minute + ' ' + String(bag.dayPeriod || '').toUpperCase();
+    } catch (err) {
+      return iso;
+    }
+  }
+  function todaySast() {
+    var parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Africa/Johannesburg', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).formatToParts(new Date());
+    var bag = {};
+    for (var i = 0; i < parts.length; i++) bag[parts[i].type] = parts[i].value;
+    return bag.year + '-' + bag.month + '-' + bag.day;
+  }
+  function nextMonthKey(monthKey) {
+    var key = String(monthKey || '');
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(key)) return '';
+    var year = Number(key.slice(0, 4));
+    var month = Number(key.slice(5, 7)) + 1;
+    if (month > 12) {
+      month = 1;
+      year += 1;
+    }
+    return year + '-' + (month < 10 ? '0' : '') + month;
+  }
+  function defaultMonthKey(months) {
+    if (!months || !months.length) return '';
+    var todayStr = todaySast();
+    var calendarMonth = todayStr.slice(0, 7);
+    var day = Number(todayStr.slice(8, 10));
+    var preferred = day >= 28 ? nextMonthKey(calendarMonth) : calendarMonth;
+    var keys = [];
+    var i, key;
+    for (i = 0; i < months.length; i++) {
+      key = months[i] && months[i].monthKey ? String(months[i].monthKey) : '';
+      if (key) keys.push(key);
+    }
+    if (!keys.length) return '';
+    for (i = 0; i < keys.length; i++) {
+      if (keys[i] === preferred) return preferred;
+    }
+    var fallback = '';
+    for (i = 0; i < keys.length; i++) {
+      if (keys[i] <= calendarMonth && keys[i] > fallback) fallback = keys[i];
+    }
+    if (fallback) return fallback;
+    keys.sort();
+    return keys[0];
+  }
+  function newKey() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+  }
+  function luminance(hex) {
+    var c = String(hex || '').replace('#', '');
+    if (c.length === 3) c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2];
+    if (c.length !== 6) return 1;
+    var n = parseInt(c, 16);
+    var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  }
+  function applyTheme() {
+    var tg = window.Telegram && window.Telegram.WebApp;
+    var tp = (tg && tg.themeParams) || {};
+    // The SDK can report its default "light" before a nested frame gets Telegram data.
+    // Trust the scheme only when the SDK has live data or real theme parameters.
+    var hasTheme = !!(tp.bg_color || tp.secondary_bg_color || tp.text_color);
+    var live = !!(tg && (tg.initData || hasTheme || tg.platform && tg.platform !== 'unknown'));
+    var scheme = hasTheme && tp.bg_color ? (luminance(tp.bg_color) < 0.45 ? 'dark' : 'light') :
+      (live && tg.colorScheme === 'light' ? 'light' : 'dark');
+    var root = document.documentElement;
+    root.setAttribute('data-theme', scheme);
+    var bg = scheme === 'light' ? '#f4f5f3' : '#0f0f10';
+    document.querySelector('meta[name="theme-color"]').setAttribute('content', bg);
+    if (!tg) return;
+    try {
+      tg.ready();
+      tg.expand();
+      if (tg.disableVerticalSwipes) tg.disableVerticalSwipes();
+      if (tg.setHeaderColor) tg.setHeaderColor(bg);
+      if (tg.setBackgroundColor) tg.setBackgroundColor(bg);
+    } catch (err) {}
+  }
+
+  function extractInit(sdkValue, hash) {
+    if (typeof sdkValue === 'string' && sdkValue.indexOf('hash=') !== -1) return sdkValue;
+    var raw = String(hash || '');
+    if (raw.charAt(0) === '#') raw = raw.slice(1);
+    var parts = raw.split('&');
+    for (var i = 0; i < parts.length; i++) {
+      var eq = parts[i].indexOf('=');
+      if (eq <= 0) continue;
+      try {
+        if (decodeURIComponent(parts[i].slice(0, eq)) === 'tgWebAppData') {
+          return decodeURIComponent(parts[i].slice(eq + 1).replace(/\+/g, ' '));
+        }
+      } catch (err) {}
+    }
+    return '';
+  }
+  function readInit() {
+    var tg = window.Telegram && window.Telegram.WebApp;
+    return extractInit(tg && tg.initData, location.hash || location.search);
+  }
+  function call(name) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return new Promise(function (resolve, reject) {
+      if (!window.google || !google.script || !google.script.run) {
+        reject(new Error('Open this page from the Land Contributions bot in Telegram.'));
+        return;
+      }
+      var runner = google.script.run.withSuccessHandler(resolve).withFailureHandler(function (err) {
+        reject(new Error(err && err.message ? err.message : 'Could not reach the sheet.'));
+      });
+      runner[name].apply(runner, args);
+    });
+  }
+  function render(opts) {
+    var keep = opts && opts.keepScroll ? window.scrollY : 0;
+    document.getElementById('app').innerHTML = view();
+    if (keep) window.scrollTo(0, keep);
+    var buttons = document.querySelectorAll('#demo button');
+    for (var i = 0; i < buttons.length; i++) {
+      buttons[i].setAttribute('aria-pressed', buttons[i].getAttribute('data-who') === state.who ? 'true' : 'false');
+    }
+  }
+  function banner() {
+    var html = '';
+    if (state.offline) html += '<div class="banner bad" role="status">You are offline. Reconnect, then try again.</div>';
+    if (state.error) html += '<div class="banner bad" role="alert">' + esc(state.error) + '<button class="secondary" type="button" data-action="retry">Try again</button></div>';
+    if (state.notice) html += '<div class="banner ok" role="status">' + esc(state.notice) + '</div>';
+    return html;
+  }
+  function header() {
+    var viewer = state.boot && state.boot.viewer;
+    var line = '';
+    if (viewer && viewer.isAdmin && viewer.personName) line = 'You are ' + viewer.personName + ', and you confirm what people have sent.';
+    else if (viewer && viewer.isAdmin) line = 'You are the admin. Link your own name when you want to log a payment.';
+    else if (viewer && viewer.personName) line = 'You are ' + viewer.personName + '.';
+    var id = (state.boot && (state.boot.telegramUserId || (viewer && viewer.telegramUserId))) || '';
+    var identity = line || id ? '<details class="viewer"><summary>' + esc(viewer && viewer.personName || 'Your account') +
+      (viewer && viewer.isAdmin ? '<span class="tag">Admin</span>' : '') + '</summary>' +
+      (line ? '<p class="tiny">' + esc(line) + '</p>' : '') +
+      (id ? '<p class="tiny">Your Telegram ID <b>' + esc(id) + '</b></p>' : '') + '</details>' : '';
+    return '<header><h1>Land Contribution</h1><p class="lede">Everyone\'s land contributions, in one place.</p>' + identity + '</header>';
+  }
+
+  function monthChips() {
+    var months = (state.boot && state.boot.months) || [];
+    if (!months.length) return '';
+    var html = '<div class="months" role="group" aria-label="Month">';
+    for (var i = 0; i < months.length; i++) {
+      var on = months[i].monthKey === state.monthKey;
+      var label = months[i].label;
+      var shortLabel = /^(January|February|March|April|May|June|July|August|September|October|November|December) \d{4}$/.test(label) ? label.slice(0, 3) : label;
+      html += '<button type="button" data-action="month" data-month="' + esc(months[i].monthKey) + '" aria-label="' + esc(label) + '" title="' + esc(label) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(shortLabel) + '</button>';
+    }
+    return html + '</div>';
+  }
+  function compactUsd(cents) {
+    return usd(cents).replace(/\.00$/, '');
+  }
+  function personStatus(person) {
+    if (person.paidInFull) return '<span class="tag ok">Paid in full</span>';
+    if (person.lateFlag) return '<span class="tag warn late-pill">Late, expected ' + esc(prettyDate(person.lateFlag.expectedDate).replace(/ \d{4}$/, '')) + '</span>';
+    if (!person.obligationUsdCents && !person.outstandingUsdCents) return '<span class="tag">No amount due</span>';
+    return '<span class="tag">In progress</span>';
+  }
+  function lateNoteLine(person, tag) {
+    tag = tag || 'p';
+    if (!person || person.paidInFull || !person.lateFlag || !person.lateFlag.note) return '';
+    return '<' + tag + ' class="late-note">' + esc(person.lateFlag.note) + '</' + tag + '>';
+  }
+  function commonSplit(month, person) {
+    var instalments = (month.instalments || []).slice().filter(function (i) {
+      return i.due && Number(i.amountUsdCents) > 0;
+    }).sort(function (a,b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; });
+    if (!instalments.length) return '';
+    // Shared dates apply only to the usual amount, never to a custom obligation.
+    var personal = person && person.obligationUsdCents > 0 && person.obligationUsdCents === month.perPersonUsdCents;
+    var cumulative = 0, nextShown = false, rows = '', today = todaySast();
+    var confirmed = personal ? Number(person.confirmedUsdCents) || 0 : 0;
+    var pending = personal ? Number(person.pendingUsdCents) || 0 : 0;
+    for (var i = 0; i < instalments.length; i++) {
+      var item = instalments[i], status = '', kind = '';
+      cumulative += Number(item.amountUsdCents) || 0;
+      if (personal) {
+        if (confirmed >= cumulative) { status = '✓ Covered'; kind = 'covered'; }
+        else if (confirmed + pending >= cumulative) { status = 'Pending confirmation'; kind = 'pending-covered'; }
+        else if (item.due < today) { status = 'Overdue'; kind = 'overdue'; }
+        else if (!nextShown) { status = item.due === today ? 'Due today' : 'Next due'; kind = 'next-due'; nextShown = true; }
+        else { status = 'Upcoming'; kind = 'upcoming'; }
+      }
+      rows += '<li class="instalment-row"><span class="instalment-date"><b>' + esc(compactUsd(item.amountUsdCents)) +
+        '</b> · by ' + esc(prettyDate(item.due)) + '</span>' +
+        (status ? '<span class="instalment-status ' + kind + '">' + esc(status) + '</span>' : '') + '</li>';
+    }
+    var options = '';
+    var showOptions = personal && !person.paidInFull;
+    if (showOptions) {
+      options = '<div class="payment-option"><span class="payment-option-label">Option 1 · Pay in full</span><p>Pay the full <b>' +
+        esc(compactUsd(person.obligationUsdCents)) + '</b> by <b>' + esc(prettyDate(instalments[0].due)) + '</b>.</p></div>' +
+        '<span class="payment-option-label instalment-option-label">Option 2 · Pay in instalments</span>';
+    }
+    var note = person && !personal ? 'Common split only. Your amount is different, so no instalment dates are assumed for you.' :
+      (showOptions ? '' : 'Sending the whole amount in one transfer is fine too.');
+    if (personal && pending > 0) note += (note ? ' ' : '') + 'Pending payments are not confirmed yet.';
+    return '<div class="instalments"><h3>' + (personal ? 'Payment dates' : 'Common payment dates') + ' · ' + esc(month.label) +
+      '</h3>' + options + '<ul class="instalment-list">' + rows + '</ul>' +
+      (note ? '<p class="tiny">' + esc(note) + '</p>' : '') + '</div>';
+  }
+
+  function myContribution(month) {
+    var viewer = state.boot.viewer || {};
+    var person = null;
+    for (var i = 0; i < month.people.length; i++) {
+      if (month.people[i].personId === viewer.personId) person = month.people[i];
+    }
+    if (!viewer.personId) {
+      return '<section class="card my-card"><h2>My contribution</h2><p class="hint">Once your name is linked, your monthly contribution will appear here.</p>' +
+        (viewer.isAdmin ? '<button type="button" class="secondary" data-action="tab" data-tab="admin">Link my name in Admin</button>' : '<p class="tiny">Ask Ari to confirm the name you picked.</p>') + commonSplit(month) + '</section>';
+    }
+    if (!person) {
+      return '<section class="card my-card"><h2>My contribution</h2><p class="hint">There is no contribution listed for you this month.</p>' + commonSplit(month) + '<button type="button" class="primary" data-action="tab" data-tab="pay">Log a payment</button></section>';
+    }
+    var pendingItems = '';
+    var payments = person.payments || [];
+    for (var q = 0; q < payments.length; q++) {
+      if (payments[q].status === 'pending') pendingItems += '<p>' + esc(usd(payments[q].amountUsdCents)) + ' · sent ' + esc(shownDate(payments[q].paidOn)) + '</p>';
+    }
+    var pending = person.pendingUsdCents ? '<details class="schedule pending"><summary>' + esc(usd(person.pendingUsdCents)) + ' pending · waiting for Ari</summary>' + pendingItems + '<p>Not counted until confirmed.</p></details>' : '';
+    return '<section class="card my-card"><div class="section-heading"><h2>My contribution</h2>' + personStatus(person) + '</div>' +
+      lateNoteLine(person) +
+      '<div class="my-amounts"><div><span>Due this month</span><b>' + esc(usd(person.obligationUsdCents)) + '</b></div><div><span>Confirmed</span><b>' + esc(usd(person.confirmedUsdCents)) + '</b></div></div>' +
+      pending + commonSplit(month, person) + (person.extraUsdCents ? '<p class="tiny ok">' + esc(usd(person.extraUsdCents)) + ' extra, above your amount.</p>' : '') +
+      '<button type="button" class="primary" data-action="tab" data-tab="pay">Log a payment</button></section>';
+  }
+  function monthView() {
+    var month = state.boot.month;
+    if (!month) {
+      return header() + banner() + '<section class="card"><h2>No month yet</h2><p>When Ari adds a month, everyone\'s amounts show up here.</p></section>' + nav();
+    }
+    var width = Math.max(0, Math.min(100, month.progressPercent || 0));
+    var extra = month.extraUsdCents ? '<div class="stat"><b>' + esc(compactUsd(month.extraUsdCents)) + '</b><span>Extra above due</span></div>' : '';
+    // v18.3: show the unfilled share when the target is above the sum of obligations.
+    var unassigned = month.unassignedUsdCents != null ? Math.max(0, Number(month.unassignedUsdCents) || 0) : Math.max(0, (month.targetUsdCents || 0) - (month.obligationUsdCents || 0));
+    var stillToCollect = month.stillToCollectUsdCents != null ? month.stillToCollectUsdCents : (month.outstandingUsdCents || 0) + unassigned;
+    var unassignedLine = unassigned > 0 ? '<p class="tiny">Unassigned: ' + esc(compactUsd(unassigned)) + '</p>' : '';
+    var people = '';
+    var sortedPeople = month.people.slice().sort(function (a,b) {
+      return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+    });
+    for (var p = 0; p < sortedPeople.length; p++) people += personCard(sortedPeople[p]);
+    return header() + banner() + monthChips() +
+      '<section class="month-summary"><p class="kicker">' + esc(month.label) + '</p><div class="number-tiles">' +
+      '<div class="number-tile"><span class="number-label">Monthly target</span><p class="big-number">' + esc(compactUsd(month.targetUsdCents)) + '</p></div>' +
+      '<div class="number-tile received-tile"><span class="number-label">Received</span><p class="big-number">' + esc(compactUsd(month.receivedUsdCents)) + '</p></div></div>' +
+      '<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + esc(Math.round(width)) + '" aria-label="Percent of the month target received"><span style="width:' + width + '%"></span></div>' +
+      '<div class="progress-caption"><b>' + esc(String(month.progressPercent)) + '% funded</b><span>Confirmed payments only</span></div>' +
+      '<div class="secondary-stats"><div class="stat"><b>' + esc(compactUsd(stillToCollect)) + '</b><span>Still to collect</span></div><div class="stat"><b>' + esc(month.paidInFull) + ' of ' + esc(month.peopleCount) + '</b><span>Paid in full</span></div>' + extra + '</div>' +
+      unassignedLine +
+      (month.extraUsdCents ? '<p class="tiny">Extra is above a person\'s own amount. It does not reduce what someone else still owes.</p>' : '') +
+      '</section>' +
+      myContribution(month) +
+      '<section class="sheet people-sheet" id="everyone"><div class="section-heading"><h2>Everyone</h2><span class="tiny">Confirmed / due</span></div>' +
+      (people || '<p>Nobody is on this month yet.</p>') + '</section><p class="running-total">Received since Aug 2026: <b>' + esc(usd(state.boot.runningReceivedUsdCents || 0)) + '</b></p>' + nav();
+  }
+  function personCard(person) {
+    var lines = '';
+    var payments = person.payments || [];
+    for (var i = 0; i < payments.length; i++) {
+      var item = payments[i];
+      var pending = item.status === 'pending';
+      lines += '<div class="payline' + (pending ? ' pending' : '') + '"><span>' + esc(item.label) + '<small>' + esc(shownDate(item.paidOn)) + '</small></span><span>' + esc(usd(item.amountUsdCents)) + '<small>' + esc(pending ? 'Waiting for Ari' : 'Confirmed') + '</small></span></div>';
+    }
+    if (!payments.length) lines = '<p class="tiny">Nothing confirmed yet.</p>';
+    var pendingNote = person.pendingUsdCents ? '<p class="tiny pending">' + esc(usd(person.pendingUsdCents)) + ' is pending and is not counted yet.</p>' : '';
+    var width = person.obligationUsdCents > 0 ? Math.max(0, Math.min(100, person.confirmedUsdCents / person.obligationUsdCents * 100)) : (person.paidInFull ? 100 : 0);
+    return '<details class="person-detail"><summary><span class="person-name" title="' + esc(person.name) + '">' + esc(person.name) + '</span>' +
+      '<span class="mini-bar" aria-hidden="true"><span style="width:' + width + '%"></span></span>' +
+      '<span class="person-amount">' + esc(compactUsd(person.confirmedUsdCents)) + '<span class="due"> / ' + esc(compactUsd(person.obligationUsdCents)) + '</span></span>' +
+      personStatus(person) + '<span class="chevron" aria-hidden="true"></span>' + lateNoteLine(person, 'span') + '</summary>' +
+      '<div class="payment-detail"><p class="tiny">' + esc(usd(person.outstandingUsdCents)) + ' still due' +
+      (person.extraUsdCents ? ' · ' + esc(usd(person.extraUsdCents)) + ' extra above due' : '') + '</p>' + lines + pendingNote + '</div></details>';
+  }
+
+  function paymentDetailsCard() {
+    var details = state.boot.paymentDetails || '';
+    if (!details) return '';
+    var formatted = details.split('\n').map(function (line) {
+      if (/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(line.trim())) return '<div class="iban-line"><span>' + esc(line) + '</span><button type="button" class="copy-iban" data-action="copy-iban" data-iban="' + esc(line.trim()) + '" aria-label="Copy IBAN ' + esc(line.trim()) + '">Copy IBAN</button></div>';
+      return line.split(/(https?:\/\/[^\s<>"']+)/g).map(function (part) {
+        if (!/^https?:\/\//.test(part)) return esc(part);
+        return '<a href="' + esc(part) + '" target="_blank" rel="noopener noreferrer">' + esc(part) + '</a>';
+      }).join('');
+    }).join('\n');
+    return '<section class="card"><h2>Where to send your contribution</h2><div class="payment-details">' + formatted +
+      '</div><button type="button" class="secondary" data-action="copy-payment-details">Copy payment details</button></section>';
+  }
+  function lateForm() {
+    var months = state.boot.months || [], options = '';
+    var selected = state.late.monthKey || state.monthKey;
+    for (var i = 0; i < months.length; i++) options += '<option value="' + esc(months[i].monthKey) + '"' +
+      (months[i].monthKey === selected ? ' selected' : '') + '>' + esc(months[i].label) + '</option>';
+    var current = state.boot.month && state.boot.month.people.filter(function (p) { return p.personId === state.boot.viewer.personId; })[0];
+    var flag = current && current.lateFlag;
+    var status = flag ? '<p class="tiny">Expected ' + esc(prettyDate(flag.expectedDate)) + (flag.note ? '. ' + esc(flag.note) : '') + '. You can update it below.</p>' : '';
+    var noteValue = state.late.note || (flag && flag.note) || '';
+    return '<section class="card"><h2>I’ll be late</h2><p class="hint">Let everyone know when you expect to send it. Your expected date and note are visible to everyone. This clears once the month is paid in full.</p>' + status +
+      '<form data-form="late"><label for="lateMonth">Contribution month</label><select id="lateMonth" name="monthKey">' + options + '</select>' +
+      '<label for="expectedDate">Expected payment date</label><input type="date" id="expectedDate" name="expectedDate" required min="' + todaySast() + '" value="' + esc(state.late.expectedDate || (flag && flag.expectedDate) || '') + '">' +
+      '<label for="lateNote">Note</label><input id="lateNote" name="note" maxlength="140" required value="' + esc(noteValue) + '">' +
+      (state.lateError ? '<p class="field-error" role="alert">' + esc(state.lateError) + '</p>' : '') +
+      '<button class="secondary" type="submit"' + (state.busy ? ' disabled' : '') + '>Save expected date</button></form></section>';
+  }
+  function copyPaymentDetails(iban) {
+    var text = iban || state.boot.paymentDetails || '';
+    var success = iban ? 'IBAN copied.' : 'Payment details copied.';
+    function done() { state.notice = success; render({ keepScroll: true }); }
+    function fallback() {
+      var field = document.createElement('textarea');
+      field.value = text; field.style.position = 'fixed'; field.style.opacity = '0'; document.body.appendChild(field);
+      field.focus(); field.select(); field.setSelectionRange(0, text.length);
+      var copied = false;
+      try { copied = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(field);
+      state.notice = copied ? success : 'Copy is unavailable here. Press and hold the payment details to copy them.';
+      render({ keepScroll: true });
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+  }
+  function notificationSettings(admin) {
+    var config = state.settingsDraft || admin.settings || {};
+    return '<section class="card"><h2>Payment details &amp; messages</h2>' +
+      '<p class="hint">Messages to members and the group start off. Review the wording below before switching them on.</p>' +
+      '<form data-form="settings"><label for="paymentDetails">Bank details or payment link</label><textarea id="paymentDetails" name="paymentDetails" maxlength="2000" placeholder="Leave empty to hide this on Pay">' + esc(config.paymentDetails || '') + '</textarea>' +
+      '<p class="tiny">Shown to linked members on Pay. Do not add a password or card details.</p>' +
+      '<label class="switch-label"><input type="checkbox" name="adminPings"' + (config.adminPings !== false ? ' checked' : '') + '>Ping me on new payments, late flags and name claims</label>' +
+      '<label class="switch-label"><input type="checkbox" name="sendMemberReminders"' + (config.sendMemberReminders ? ' checked' : '') + '>Send reminders to members</label>' +
+      '<label for="reminderDays">Days before an instalment</label><input id="reminderDays" type="number" name="reminderDays" min="0" max="30" required value="' + esc(config.reminderDays == null ? 2 : config.reminderDays) + '">' +
+      '<p class="tiny">One reminder per person per due date: this many days before, or on the day if no reminder was sent. Pending payments are allowed for; custom amounts have no assumed dates.</p>' +
+      '<label for="summaryGroupChatId">Summary group chat ID</label><input id="summaryGroupChatId" name="summaryGroupChatId" inputmode="text" placeholder="e.g. -1001234567890" value="' + esc(config.summaryGroupChatId || '') + '">' +
+      '<label class="switch-label"><input type="checkbox" name="sendGroupSummary"' + (config.sendGroupSummary ? ' checked' : '') + '>Send monthly summary to group</label>' +
+      '<p class="tiny">On the 1st, summarising the previous month. Until group sending is on and a group ID is set, only you receive a preview.</p>' +
+      '<button class="primary" type="submit"' + (state.busy ? ' disabled' : '') + '>Save payment details &amp; messages</button></form>' +
+      '<details class="schedule"><summary>Reminder &amp; summary wording</summary><p>Hi {name}, a little reminder: {amount} of your {month} land contribution is due on {date}. If you’ve already sent it, log it in the app so Ari can confirm. Thank you 🙏🏼</p>' +
+      '<p>On the due day, “on {date}” becomes “today”.</p><p>Land Contribution — {month}<br>Target: {target}<br>Received: {received} ({percent}%)<br>Paid in full: {count} of {people}<br>Company transfers &amp; cash spends: {ZAR} / {USD}<br>USD uses the app’s fixed rate: 1 ZAR = {rate} USD.<br>Thank you for your contributions 🙏🏼</p></details>' +
+      '<button class="secondary" type="button" data-action="test-reminder"' + (state.busy ? ' disabled' : '') + '>Send me a test reminder</button>' +
+      '<p class="tiny">Only sends to your own Telegram account. Never to a member or group.</p>' +
+      '<button class="secondary" type="button" data-action="setup-triggers"' + (state.busy ? ' disabled' : '') + '>Set up timers</button>' +
+      '<p class="tiny">First run authorizeOnce in the Apps Script editor to grant the new permissions. Timers run around 8:57 am SAST (Google may vary this by about 15 minutes).</p></section>';
+  }
+  function payView() {
+    var viewer = state.boot.viewer || {};
+    if (!viewer.personId) {
+      return header() + banner() + paymentDetailsCard() + '<section class="card"><h2>Your payment</h2><p>Link your name before you log a payment.' +
+        (viewer.isAdmin ? ' In Admin, put your Telegram ID next to your name.' : ' Ask Ari to confirm the name you picked.') + '</p></section>' + nav();
+    }
+    var months = state.boot.months || [];
+    var options = '';
+    var selected = state.pay.monthKey || state.monthKey;
+    for (var i = 0; i < months.length; i++) {
+      options += '<option value="' + esc(months[i].monthKey) + '"' + (months[i].monthKey === selected ? ' selected' : '') + '>' + esc(months[i].label) + '</option>';
+    }
+    var history = state.boot.myPayments || [];
+    var rows = '';
+    for (var h = 0; h < history.length; h++) {
+      var item = history[h];
+      var label = item.status === 'confirmed' ? 'Confirmed' : item.status === 'rejected' ? 'Rejected' : 'Pending';
+      rows += '<article class="person"><div class="row"><strong>' + esc(usd(item.amountUsdCents)) + '</strong><span class="tag ' + (item.status === 'confirmed' ? 'ok' : item.status === 'rejected' ? 'bad' : 'warn') + '">' + label + '</span></div>' +
+        '<p class="tiny">' + esc(paymentMonthLabel(item.monthKey)) + ' · sent ' + esc(shownDate(item.paidOn)) + (item.submittedAt ? ' · logged ' + esc(prettyWhen(item.submittedAt)) : '') + '</p>' +
+        (item.note ? '<p>' + esc(item.note) + '</p>' : '') + '</article>';
+    }
+    return header() + banner() + paymentDetailsCard() + '<section class="card"><h2>I\'ve sent money</h2><p class="hint">It stays pending until Ari confirms it. Only confirmed amounts count.</p>' +
+      '<form data-form="pay"><label for="monthKey">This payment is for</label><select id="monthKey" name="monthKey">' + options + '</select>' +
+      '<label for="amount">Amount in dollars</label><input id="amount" name="amount" inputmode="decimal" autocomplete="off" placeholder="200.00" value="' + esc(state.pay.amount || '') + '"' + (state.busy ? ' disabled' : '') + '>' +
+      '<label for="paidOn">Date you sent it</label><input id="paidOn" name="paidOn" type="date" value="' + esc(state.pay.paidOn || todaySast()) + '"' + (state.busy ? ' disabled' : '') + '>' +
+      '<label for="note">Note, optional</label><input id="note" name="note" maxlength="140" autocomplete="off" placeholder="Short note, only you and Ari" value="' + esc(state.pay.note || '') + '"' + (state.busy ? ' disabled' : '') + '>' +
+      '<p class="tiny">The group list shows the amount, not this note.</p><button class="primary" type="submit"' + (state.busy ? ' disabled' : '') + '>I\'ve sent this</button></form></section>' +
+      lateForm() + '<section class="sheet"><h2>Your history</h2>' + (rows || '<p>Nothing logged yet.</p>') + '</section>' + nav();
+  }
+  function companySplitHtml(ledger) {
+    var transferTotals = ledger.transferTotals || { zarCents: 0, usdCents: 0 };
+    var directTotals = ledger.directTotals || { zarCents: 0, usdCents: 0 };
+    var still = ledger.still || { zarCents: 0, usdCents: 0, ahead: false };
+    var stillLabel = still.ahead ? 'Ahead by' : 'Still to transfer';
+    var stillHint = still.ahead
+      ? 'More has already gone to the company, or been paid directly, than was received in contributions this month (converted at the fixed rate).'
+      : 'Contributions received this month, converted to rand at the fixed rate, minus transfers and costs already paid directly.';
+    return '<div class="company-split">' +
+      '<div class="company-split-row"><span class="company-split-label">Transferred</span><span class="company-split-amount">' + esc(zar(transferTotals.zarCents)) + '<small>' + esc(usd(transferTotals.usdCents)) + '</small></span></div>' +
+      '<div class="company-split-row"><span class="company-split-label">Paid directly by Ari</span><span class="company-split-amount">' + esc(zar(directTotals.zarCents)) + '<small>' + esc(usd(directTotals.usdCents)) + '</small></span></div>' +
+      '<div class="company-split-row company-still"><span class="company-split-label">' + stillLabel + '</span><span class="company-split-amount">' + esc(zar(Math.abs(still.zarCents))) + '<small>' + esc(usd(still.usdCents)) + '</small></span></div>' +
+      '<p class="company-still-hint">' + stillHint + '</p></div>';
+  }
+  function companyView() {
+    var ledger = state.ledger;
+    var body = header() + banner() + monthChips();
+    if (!ledger) return body + '<section class="card"><p>Opening company lines…</p></section>' + nav();
+    var admin = state.boot.viewer && state.boot.viewer.isAdmin;
+    var form = state.ledgerForm || {};
+    var lines = '';
+    for (var i = 0; i < ledger.lines.length; i++) {
+      var line = ledger.lines[i];
+      lines += '<article class="transfer"><div class="transfer-main"><div><p class="transfer-date">' + esc(shownDate(line.date)) + ' · ' + esc(line.monthKey) + ' · ' + esc(line.entryType === 'direct' ? 'Paid directly by Ari' : 'Transfer to company account') + '</p><h3 class="transfer-description">' + esc(line.description) + '</h3></div><div class="transfer-amount">' + esc(zar(line.zarCents)) + '<small>' + esc(usd(line.usdCents)) + '</small></div></div>' +
+        (admin ? '<div class="transfer-actions"><button class="secondary" type="button" data-action="edit-line" data-id="' + esc(line.id) + '">Edit</button><button class="danger" type="button" data-action="void-line" data-id="' + esc(line.id) + '">Remove</button></div>' : '') +
+        '</article>';
+    }
+    var editor = '';
+    if (admin) {
+      editor = '<section class="card"><h2>' + (form.id ? 'Edit a line' : 'Add a line') + '</h2><form data-form="ledger">' +
+        '<input type="hidden" name="id" value="' + esc(form.id || '') + '">' +
+        '<label for="cdate">Date</label><input id="cdate" name="date" type="date" required value="' + esc(form.date || todaySast()) + '">' +
+        '<label for="cdesc">What it was</label><input id="cdesc" name="description" required maxlength="160" value="' + esc(form.description || '') + '">' +
+        '<label for="czar">Rand amount</label><input id="czar" name="zar" inputmode="decimal" required placeholder="1500.00" value="' + esc(form.zar || '') + '">' +
+        '<label for="cmonth">Count it in</label><input id="cmonth" name="monthKey" type="month" min="2026-08" value="' + esc(form.monthKey || state.monthKey) + '">' +
+        '<label for="ctype">Type</label><select id="ctype" name="entryType">' +
+          '<option value="transfer"' + ((form.entryType || 'transfer') === 'direct' ? '' : ' selected') + '>Transfer to company account</option>' +
+          '<option value="direct"' + ((form.entryType || 'transfer') === 'direct' ? ' selected' : '') + '>Paid directly by Ari</option>' +
+        '</select>' +
+        '<button class="primary" type="submit">' + (form.id ? 'Save changes' : 'Add line') + '</button></form>' +
+        (form.id ? '<button class="secondary" type="button" data-action="cancel-line">Cancel edit</button>' : '') +
+        '<p class="tiny">Dollars use a fixed rate: 1 rand = ' + esc(ledger.fx) + ' dollars. Changing the rate updates these dollar amounts. It does not change anyone\'s contribution.</p></section>';
+    }
+    return body + '<section class="card company-summary"><h2>Money to the company</h2>' +
+      '<div class="company-month"><p class="company-period">This month · ' + esc(state.boot.month && state.boot.month.label || state.monthKey) + '</p>' +
+      '<p class="received">' + esc(zar(ledger.monthTotals.zarCents)) + '</p><p class="company-total-usd">' + esc(usd(ledger.monthTotals.usdCents)) + '</p>' +
+      '<p class="tiny">Transfers &amp; cash spends counted in this month.</p></div>' +
+      companySplitHtml(ledger) +
+      '<div class="company-cumulative"><span class="company-cumulative-label">All months total</span><span class="company-cumulative-amount">' +
+      esc(zar(ledger.cumulative.zarCents)) + ' · ' + esc(usd(ledger.cumulative.usdCents)) + '</span></div></section>' +
+      '<section class="sheet"><div class="section-heading"><h2>Transfers &amp; cash spends</h2></div>' +
+      (lines || '<p>No transfers or farm spends for this view yet.</p>') + '</section>' + editor + nav();
+  }
+  function syncSplitFormFromDom() {
+    var form = document.querySelector('form[data-form="split-pay"]');
+    if (!form || !state.splitForm) return;
+    var values = valuesOf(form);
+    var shares = [];
+    var s = 0;
+    while (Object.prototype.hasOwnProperty.call(values, 'personId' + s) || Object.prototype.hasOwnProperty.call(values, 'amountUsd' + s)) {
+      shares.push({ personId: values['personId' + s] || '', amountUsd: values['amountUsd' + s] || '' });
+      s++;
+    }
+    if (shares.length) state.splitForm.shares = shares;
+  }
+  function splitPersonOptions(people, payerId, selectedId) {
+    var roster = (people || []).slice().filter(function (person) {
+      return person && person.id !== payerId && person.active !== false;
+    }).sort(function (a, b) {
+      return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+    });
+    var html = '<option value="">Choose someone</option>';
+    for (var i = 0; i < roster.length; i++) {
+      html += '<option value="' + esc(roster[i].id) + '"' + (roster[i].id === selectedId ? ' selected' : '') + '>' + esc(roster[i].name) + '</option>';
+    }
+    return html;
+  }
+  function splitFormHtml(pay, admin) {
+    var open = state.splitForm && state.splitForm.paymentId === pay.id;
+    if (!open) {
+      return '<button class="secondary" type="button" data-action="open-split" data-id="' + esc(pay.id) + '"' + (state.busy ? ' disabled' : '') + '>Split</button>';
+    }
+    var shares = state.splitForm.shares || [{ personId: '', amountUsd: '' }];
+    var html = '<form class="pay-split" data-form="split-pay"><input type="hidden" name="paymentId" value="' + esc(pay.id) + '">';
+    html += '<p class="hint">Credit part of this payment to someone else for the same month. The rest stays with ' + esc(pay.personName) + '.</p>';
+    for (var i = 0; i < shares.length; i++) {
+      html += '<div class="pay-split-share"><label for="split-person-' + i + '">Credit to</label>';
+      html += '<select id="split-person-' + i + '" name="personId' + i + '">' + splitPersonOptions(admin.people, pay.personId, shares[i].personId) + '</select>';
+      html += '<label for="split-amount-' + i + '">Amount in dollars</label>';
+      html += '<input id="split-amount-' + i + '" name="amountUsd' + i + '" inputmode="decimal" autocomplete="off" placeholder="150.00" value="' + esc(shares[i].amountUsd || '') + '"' + (state.busy ? ' disabled' : '') + '>';
+      if (shares.length > 1) {
+        html += '<button class="secondary split-remove" type="button" data-action="remove-split-row" data-id="' + esc(pay.id) + '" data-index="' + i + '">Remove</button>';
+      }
+      html += '</div>';
+    }
+    html += '<button class="split-extra" type="button" data-action="add-split-row" data-id="' + esc(pay.id) + '">Add another person</button>';
+    if (state.error) html += '<p class="field-error">' + esc(state.error) + '</p>';
+    html += '<button class="primary" type="button" data-action="confirm-split" data-id="' + esc(pay.id) + '"' + (state.busy ? ' disabled' : '') + '>Confirm split</button>';
+    html += '<button class="secondary" type="button" data-action="cancel-split" data-id="' + esc(pay.id) + '">Cancel</button></form>';
+    return html;
+  }
+  function adminView() {
+    var admin = state.boot.admin;
+    if (!admin || !admin.enabled) return header() + '<section class="card"><p>Only Ari sees this page.</p></section>' + nav();
+    var claims = '';
+    for (var i = 0; i < admin.pendingClaims.length; i++) {
+      var claim = admin.pendingClaims[i];
+      claims += '<article class="person"><h3>' + esc(claim.personName) + '</h3><p class="tiny">Telegram ID ' + esc(claim.telegramUserId) + (claim.username ? ' · @' + esc(claim.username) : '') + (claim.firstName ? ' · ' + esc(claim.firstName) : '') + '</p>' +
+        '<div class="split"><button class="primary" type="button" data-action="approve-claim" data-id="' + esc(claim.id) + '">Approve</button><button class="danger" type="button" data-action="reject-claim" data-id="' + esc(claim.id) + '">Reject</button></div></article>';
+    }
+    var pays = '';
+    for (var p = 0; p < admin.pendingPayments.length; p++) {
+      var pay = admin.pendingPayments[p];
+      var mismatch = noteMonthMismatch(pay.note, pay.monthKey);
+      pays += '<article class="person"><div class="row"><h3>' + esc(pay.personName) + '</h3><b>' + esc(usd(pay.amountUsdCents)) + '</b></div>' +
+        '<p class="pay-month"><span class="tag">' + esc(paymentMonthLabel(pay.monthKey)) + '</span><span>sent ' + esc(prettyDate(pay.paidOn)) + '</span></p>' +
+        (pay.note ? '<p>' + esc(pay.note) + '</p>' : '') +
+        (mismatch ? '<p class="month-mismatch">⚠️ Note mentions ' + esc(mismatch) + '</p>' : '') +
+        '<div class="split"><button class="primary" type="button" data-action="confirm-pay" data-id="' + esc(pay.id) + '">Confirm</button><button class="danger" type="button" data-action="reject-pay" data-id="' + esc(pay.id) + '">Reject</button></div>' +
+        splitFormHtml(pay, admin) + '</article>';
+    }
+    var people = '';
+    var roster = admin.people.slice().sort(function (a,b) { return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }); });
+    for (var n = 0; n < roster.length; n++) {
+      var person = roster[n];
+      var link = person.linkStatus === 'approved' ? 'Linked to ' + person.telegramUserId : person.linkStatus === 'pending' ? 'Waiting for you' : 'Not linked';
+      people += '<article class="person"><div class="row"><h3>' + esc(person.name) + '</h3><span class="tag">' + (person.active ? 'Active' : 'Paused') + '</span></div><p class="tiny">' + esc(link) + ' · first month ' + esc(person.joinedMonth) + '</p>';
+      if (person.linkStatus !== 'approved' && person.linkStatus !== 'pending') {
+        people += '<label for="tg-' + esc(person.id) + '">Telegram ID</label><input id="tg-' + esc(person.id) + '" data-premap="' + esc(person.id) + '" inputmode="numeric" placeholder="Numbers only">';
+        people += '<button class="secondary" type="button" data-action="premap" data-id="' + esc(person.id) + '">Link this ID</button>';
+      }
+      if (person.linkStatus === 'approved') people += '<button class="danger" type="button" data-action="revoke" data-id="' + esc(person.linkId) + '">Remove link</button>';
+      people += '<button class="secondary" type="button" data-action="toggle-person" data-id="' + esc(person.id) + '" data-name="' + esc(person.name) + '" data-joined="' + esc(person.joinedMonth) + '" data-active="' + (person.active ? 'yes' : 'no') + '">' + (person.active ? 'Pause' : 'Activate') + '</button></article>';
+    }
+    var monthOptions = '<option value="__new">New month</option>';
+    var months = admin.months || [];
+    var choice = state.monthChoice || state.monthKey;
+    var found = null;
+    for (var m = 0; m < months.length; m++) {
+      monthOptions += '<option value="' + esc(months[m].monthKey) + '"' + (months[m].monthKey === choice ? ' selected' : '') + '>' + esc(months[m].label) + '</option>';
+      if (months[m].monthKey === choice) found = months[m];
+    }
+    var inst = (found && found.instalments) || [];
+    function instAmount(index) { return inst[index] ? moneyInput(inst[index].amountUsdCents) : ''; }
+    function instDue(index) { return inst[index] ? inst[index].due : ''; }
+    var amounts = '';
+    if (found) {
+      for (var a = 0; a < found.amounts.length; a++) {
+        var amount = found.amounts[a];
+        amounts += '<div class="person"><label for="amt-' + esc(amount.personId) + '">' + esc(amount.name) + (amount.custom ? ' · own amount' : '') + '</label>' +
+          '<input id="amt-' + esc(amount.personId) + '" data-amount-for="' + esc(amount.personId) + '" inputmode="decimal" value="' + esc(moneyInput(amount.amountUsdCents)) + '">' +
+          '<button class="secondary" type="button" data-action="save-amount" data-person="' + esc(amount.personId) + '" data-month="' + esc(found.monthKey) + '">Save this amount</button></div>';
+      }
+    }
+    var lateRows = '';
+    (admin.lateFlags || []).forEach(function (flag) {
+      lateRows += '<article class="person"><h3>' + esc(flag.personName) + '</h3><p class="tiny">' + esc(flag.monthKey) + ' · expected ' + esc(prettyDate(flag.expectedDate)) + '</p>' + (flag.note ? '<p>' + esc(flag.note) + '</p>' : '') + '</article>';
+    });
+    return header() + banner() + '<section class="sheet"><h2>Names waiting</h2>' + (claims || '<p>Nobody is waiting.</p>') + '</section>' +
+      '<section class="sheet"><h2>Payments waiting</h2>' + (pays || '<p>No payments waiting.</p>') + '</section>' +
+      '<section class="sheet"><h2>Late payments</h2>' + (lateRows || '<p>No delays flagged.</p>') + '</section>' + notificationSettings(admin) +
+      '<section class="card"><h2>Rand rate</h2><p class="hint">1 rand equals this many dollars. It is a fixed number, not the bank rate.</p><form data-form="fx"><label for="fx">Rate</label><input id="fx" name="rate" value="' + esc(state.boot.fx || '0.0605') + '"><button class="primary" type="submit">Save rate</button></form></section>' +
+      '<section class="card"><h2>People</h2><form data-form="person"><label for="pname">Add someone</label><input id="pname" name="name" required maxlength="60" placeholder="Their name"><label for="pjoin">First month</label><input id="pjoin" name="joinedMonth" type="month" min="2026-08" value="2026-08"><button class="primary" type="submit">Add person</button></form>' + people + '</section>' +
+      '<section class="card"><h2>Months</h2><form data-form="month"><label for="mchoose">Month</label><select id="mchoose" name="choice">' + monthOptions + '</select>' +
+      '<div id="new-month"' + (choice === '__new' ? '' : ' hidden') + '><label for="newMonth">New month</label><input id="newMonth" name="newMonth" type="month" min="2026-08"></div>' +
+      '<label for="mlabel">Label</label><input id="mlabel" name="label" value="' + esc(found ? found.label : '') + '">' +
+      '<label for="mtarget">Month target, dollars</label><input id="mtarget" name="targetUsd" inputmode="decimal" value="' + esc(found ? moneyInput(found.targetUsdCents) : '') + '">' +
+      '<label for="mper">Usual amount per person</label><input id="mper" name="perPersonUsd" inputmode="decimal" value="' + esc(found ? moneyInput(found.perPersonUsdCents) : '500.00') + '">' +
+      '<p class="hint">Suggested instalments, up to three. Leave a row blank to skip it.</p>' +
+      '<div class="split"><input name="i1" inputmode="decimal" aria-label="Instalment 1 amount" placeholder="Amount" value="' + esc(instAmount(0)) + '"><input name="i1due" type="date" aria-label="Instalment 1 due" value="' + esc(instDue(0)) + '"></div>' +
+      '<div class="split"><input name="i2" inputmode="decimal" aria-label="Instalment 2 amount" placeholder="Amount" value="' + esc(instAmount(1)) + '"><input name="i2due" type="date" aria-label="Instalment 2 due" value="' + esc(instDue(1)) + '"></div>' +
+      '<div class="split"><input name="i3" inputmode="decimal" aria-label="Instalment 3 amount" placeholder="Amount" value="' + esc(instAmount(2)) + '"><input name="i3due" type="date" aria-label="Instalment 3 due" value="' + esc(instDue(2)) + '"></div>' +
+      '<label><input type="checkbox" name="applyDefault" style="width:auto;min-height:0"> Update people who are still on the usual amount</label>' +
+      '<button class="primary" type="submit">Save month</button></form></section>' +
+      (found ? '<section class="sheet"><h2>Amounts in ' + esc(found.label) + '</h2><p class="hint">Use 0 if someone had not joined yet. Saving here keeps their amount even if the usual amount changes.</p>' + amounts + '</section>' : '') +
+      '<section class="card"><h2>Import</h2><p class="hint">Paste people, months, payments, and company lines. Existing amounts come in as confirmed. Do not include a Notes column. Importing the same ids again will not double the money.</p><form data-form="import"><label for="paste">Paste</label><textarea id="paste" name="text"></textarea><button class="primary" type="submit">Import</button></form></section>' + nav();
+  }
+  function pickView() {
+    var people = (state.boot.people || []).slice().sort(function (a,b) { return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }); });
+    var buttons = '';
+    for (var i = 0; i < people.length; i++) {
+      buttons += '<button class="secondary namebtn" type="button" data-action="claim" data-id="' + esc(people[i].id) + '">' + esc(people[i].name) + '</button>';
+    }
+    return header() + banner() + '<section class="card"><h2>Who are you?</h2><p>Pick your name. Ari confirms it once. Until then, amounts stay hidden.</p>' +
+      (buttons || '<p>No names are waiting to be claimed.</p>') +
+      '<label for="myid">Your Telegram ID</label><input id="myid" readonly value="' + esc(state.boot.telegramUserId || '') + '"><p class="tiny">Ari copies this number into Script properties, under ADMIN_TELEGRAM_ID.</p></section>';
+  }
+  function waitView() {
+    return header() + banner() + '<section class="card"><h2>Waiting for Ari</h2><p>Thanks. Ari needs to confirm you are ' + esc(state.boot.personName || 'on the list') + ' before the contributions open.</p>' +
+      '<button class="secondary" type="button" data-action="retry">Check again</button></section>';
+  }
+  function gateView() {
+    return header() + banner() + '<section class="card"><h2>Open this from Telegram</h2><p>In the chat with the Land Contributions bot, tap Open app. The page on its own cannot tell who you are.</p></section>';
+  }
+  function nav() {
+    var viewer = state.boot && state.boot.viewer;
+    var tabs = [['month', 'Month'], ['pay', 'Pay'], ['company', 'Company']];
+    if (viewer && viewer.isAdmin) {
+      var waiting = 0;
+      if (state.boot.admin && state.boot.admin.enabled) waiting = state.boot.admin.pendingClaims.length + state.boot.admin.pendingPayments.length;
+      tabs.push(['admin', waiting ? 'Admin (' + waiting + ')' : 'Admin']);
+    }
+    var icons = {
+      month: '<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4m8-4v4M4 11h16m-12 4h2m4 0h2"/>',
+      pay: '<path d="M12 16V4m-5 5 5-5 5 5M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>',
+      company: '<path d="M4 21h16M6 21V8l6-4 6 4v13M10 21v-5h4v5M9 10h1m4 0h1m-6 3h1m4 0h1"/>',
+      admin: '<path d="M4 6h4m4 0h8M4 12h10m4 0h2M4 18h4m4 0h8"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/>'
+    };
+    var html = '<nav class="nav" aria-label="Main navigation">';
+    for (var i = 0; i < tabs.length; i++) {
+      html += '<button type="button" data-action="tab" data-tab="' + tabs[i][0] + '" aria-current="' + (state.tab === tabs[i][0] ? 'page' : 'false') + '">' + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons[tabs[i][0]] + '</svg><span>' + esc(tabs[i][1]) + '</span></button>';
+    }
+    return html + '</nav>';
+  }
+  function view() {
+    if (state.loading && !state.boot) return header() + '<section class="card"><p>Opening the book…</p></section>';
+    if (!state.boot) return gateView();
+    if (state.boot.state === 'pick') return pickView();
+    if (state.boot.state === 'waiting') return waitView();
+    if (state.tab === 'pay') return payView();
+    if (state.tab === 'company') return companyView();
+    if (state.tab === 'admin') return adminView();
+    return monthView();
+  }
+  function failNet(err) {
+    state.loading = false;
+    state.busy = false;
+    var msg = err && err.message ? String(err.message) : '';
+    if (state.offline) state.error = 'You are offline.';
+    else if (msg && msg !== 'Could not reach the sheet.' && msg.indexOf('Open this page from the Land Contributions bot') === -1) state.error = msg;
+    else state.error = 'Could not reach the sheet. Check your connection and try again.';
+    render({ keepScroll: true });
+  }
+  function handleBoot(res) {
+    state.loading = false;
+    state.busy = false;
+    if (!res || res.ok === false) {
+      state.error = (res && res.message) || 'Something went wrong.';
+      render();
+      return;
+    }
+    state.error = '';
+    state.boot = res;
+    state.freshBoot = true;
+    if (res.state === 'ready') writeCache(res);
+    if (res.state === 'ready' && res.month && res.month.monthKey) state.monthKey = res.month.monthKey;
+    if (res.fx) state.fx = res.fx;
+    if (!state.monthChoice && state.monthKey) state.monthChoice = state.monthKey;
+    if (state.flash) {
+      state.notice = state.flash;
+      state.flash = '';
+    }
+    if (res.state === 'ready') hydrateAdmin(res);
+    if (state.tab === 'company' && res.state === 'ready') return loadLedger();
+    render();
+    postParent({ type: 'lc-ready' });
+  }
+  function cacheUserId() {
+    try {
+      var m = /(?:^|&)user=([^&]*)/.exec(state.initData || '');
+      if (!m) return '';
+      var u = JSON.parse(decodeURIComponent(m[1]));
+      return u && u.id ? String(u.id) : '';
+    } catch (e) { return ''; }
+  }
+  function cacheKey() {
+    var id = cacheUserId();
+    return id ? 'lc-boot-v1-' + id : '';
+  }
+  var PARENT_ORIGIN = 'https://ariadnewijnand.github.io';
+  var parentListenerOn = false;
+  function postParent(msg) {
+    try {
+      if (window.top && window.top !== window) window.top.postMessage(msg, PARENT_ORIGIN);
+    } catch (e) {}
+  }
+  function applyCachedBoot(cached) {
+    if (!cached || cached.ok === false || cached.state !== 'ready') return false;
+    // A saved future/previous month must not override the date-based default
+    // (calendar month, or the next month from the 28th if that month exists).
+    if (!cached.month || cached.month.monthKey !== defaultMonthKey(cached.months || [])) return false;
+    state.boot = cached;
+    if (cached.month && cached.month.monthKey && !state.monthKey) state.monthKey = cached.month.monthKey;
+    if (cached.fx) state.fx = cached.fx;
+    if (!state.monthChoice && state.monthKey) state.monthChoice = state.monthKey;
+    return true;
+  }
+  function readCache() {
+    try { var k = cacheKey(); if (!k) return null; var v = window.localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; }
+  }
+  function writeCache(res) {
+    if (!res || res.state !== 'ready' || !res.month || res.month.monthKey !== defaultMonthKey(res.months || [])) return;
+    try { var k = cacheKey(); if (k) window.localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
+    var id = cacheUserId();
+    if (id) postParent({ type: 'lc-cache-set', userId: id, payload: res });
+  }
+  function hydrateAdmin(res) {
+    if (!res || !res.admin || !res.admin.deferred) return;
+    (state.api || call)('apiGetAdmin', state.initData).then(function (adminRes) {
+      if (!adminRes || !adminRes.ok || !adminRes.admin || !state.boot) return;
+      state.boot.admin = adminRes.admin;
+      if (state.boot.state === 'ready') writeCache(state.boot);
+      render({ keepScroll: true });
+    });
+  }
+  function listenForParentCache() {
+    if (parentListenerOn || !window.addEventListener) return;
+    parentListenerOn = true;
+    window.addEventListener('message', function (event) {
+      if (event.origin !== PARENT_ORIGIN) return;
+      var data = event.data || {};
+      if (data.type !== 'lc-cache-data') return;
+      if (!data.userId || data.userId !== cacheUserId()) return;
+      if (state.freshBoot) return;
+      if (applyCachedBoot(data.payload)) {
+        state.loading = false;
+        state.error = '';
+        render({ keepScroll: true });
+        postParent({ type: 'lc-ready' });
+      }
+    });
+  }
+  function refresh() {
+    listenForParentCache();
+    if (!state.boot) applyCachedBoot(readCache());
+    var id = cacheUserId();
+    if (id) postParent({ type: 'lc-cache-get', userId: id });
+    state.loading = !state.boot;
+    state.error = '';
+    render({ keepScroll: !!state.boot });
+    if (state.boot) postParent({ type: 'lc-ready' });
+    return call('apiBootstrap', state.initData, state.monthKey || '').then(handleBoot, failNet);
+  }
+  function loadLedger() {
+    return call('apiGetLedger', state.initData, state.monthKey || 'all').then(function (res) {
+      state.loading = false;
+      state.busy = false;
+      if (!res || !res.ok) {
+        state.error = (res && res.message) || 'Could not load company lines.';
+        render();
+        return;
+      }
+      state.ledger = res;
+      render();
+      postParent({ type: 'lc-ready' });
+    }, failNet);
+  }
+  function selectMonth(key) {
+    state.monthKey = key;
+    state.busy = true;
+    render({ keepScroll: true });
+    call('apiGetMonth', state.initData, key).then(function (res) {
+      state.busy = false;
+      if (!res || !res.ok) {
+        state.error = (res && res.message) || 'Could not open that month.';
+        render();
+        return;
+      }
+      state.boot.month = res.month;
+      state.boot.runningReceivedUsdCents = res.runningReceivedUsdCents;
+      state.boot.myPayments = res.myPayments;
+      if (res.fx) state.fx = res.fx;
+      if (state.tab === 'company') loadLedger();
+      else render({ keepScroll: true });
+    }, failNet);
+  }
+  function saved(promise, flash) {
+    state.busy = true;
+    state.error = '';
+    render({ keepScroll: true });
+    promise.then(function (res) {
+      state.busy = false;
+      if (!res || !res.ok) {
+        state.error = (res && res.message) || 'That did not save.';
+        render({ keepScroll: true });
+        return;
+      }
+      state.flash = flash || res.message || 'Saved.';
+      refresh();
+    }, failNet);
+  }
+  function valuesOf(form) {
+    var data = {};
+    for (var i = 0; i < form.elements.length; i++) {
+      var el = form.elements[i];
+      if (!el.name) continue;
+      data[el.name] = el.type === 'checkbox' ? el.checked : el.value;
+    }
+    return data;
+  }
+  function sharesFromValues(values) {
+    var shares = [];
+    var s = 0;
+    while (Object.prototype.hasOwnProperty.call(values, 'personId' + s) || Object.prototype.hasOwnProperty.call(values, 'amountUsd' + s)) {
+      shares.push({ personId: values['personId' + s] || '', amountUsd: values['amountUsd' + s] || '' });
+      s++;
+    }
+    return shares;
+  }
+  function submitSplitPay(values) {
+    values = values || {};
+    var shares = sharesFromValues(values);
+    var paymentId = values.paymentId || (state.splitForm && state.splitForm.paymentId) || '';
+    state.splitForm = { paymentId: paymentId, shares: shares };
+    state.busy = true;
+    state.error = '';
+    render({ keepScroll: true });
+    call('apiSplitPayment', state.initData, { paymentId: paymentId, shares: shares }).then(function (res) {
+      state.busy = false;
+      if (!res || !res.ok) {
+        state.error = (res && res.message) || 'That did not save.';
+        render({ keepScroll: true });
+        return;
+      }
+      state.splitForm = null;
+      state.flash = 'Payment split and confirmed.';
+      refresh();
+    }, failNet);
+  }
+  function onSubmit(event) {
+    var form = event.target;
+    if (!form || !form.getAttribute) return;
+    var kind = form.getAttribute('data-form');
+    if (!kind) return;
+    event.preventDefault();
+    if (state.busy) return;
+    var values = valuesOf(form);
+    if (kind === 'pay') {
+      state.pay = {
+        amount: values.amount,
+        paidOn: values.paidOn,
+        note: values.note,
+        monthKey: values.monthKey
+      };
+      if (!state.payKey) state.payKey = newKey();
+      var key = state.payKey;
+      state.busy = true;
+      state.error = '';
+      render({ keepScroll: true });
+      call('apiSubmitPayment', state.initData, {
+        amountUsd: values.amount,
+        paidOn: values.paidOn,
+        monthKey: values.monthKey,
+        note: values.note,
+        idempotencyKey: key
+      }).then(function (res) {
+        state.busy = false;
+        if (!res || !res.ok) {
+          state.error = (res && res.message) || 'That did not save.';
+          render({ keepScroll: true });
+          return;
+        }
+        state.pay = { amount: '', paidOn: '', note: '', monthKey: values.monthKey };
+        state.payKey = '';
+        state.flash = 'Saved. It stays pending until Ari confirms it.';
+        refresh();
+      }, failNet);
+      return;
+    }
+    if (kind === 'late') {
+      state.late = values;
+      if (!String(values.note || '').trim()) {
+        state.lateError = 'Please add a short note so everyone can see why.';
+        render({ keepScroll: true });
+        return;
+      }
+      state.lateError = '';
+      saved(call('apiFlagLate', state.initData, values), 'Expected date and note saved. Everyone can see your update.');
+      return;
+    }
+    if (kind === 'settings') {
+      state.settingsDraft = values;
+      var current = state.boot.admin.settings || {};
+      if ((values.sendMemberReminders && !current.sendMemberReminders || values.sendGroupSummary && !current.sendGroupSummary) &&
+          !window.confirm('Turn on the selected messages using the wording shown here? Members may receive reminders, and the group may receive monthly totals.')) return;
+      state.busy = true; state.error = ''; render({ keepScroll: true });
+      call('apiSaveSettings', state.initData, values).then(function (res) {
+        state.busy = false;
+        if (!res || !res.ok) { state.error = res && res.message || 'Settings did not save.'; render({ keepScroll: true }); return; }
+        state.settingsDraft = null; state.flash = 'Payment details and message settings saved.'; refresh();
+      }, failNet);
+      return;
+    }
+    if (kind === 'ledger') {
+      state.ledgerForm = values;
+      saved(call('apiSaveLedger', state.initData, values), values.id ? 'Line updated.' : 'Line added.');
+      state.ledgerForm = { id: '', date: '', description: '', zar: '', monthKey: state.monthKey, entryType: 'transfer' };
+      return;
+    }
+    if (kind === 'person') {
+      saved(call('apiSavePerson', state.initData, { name: values.name, joinedMonth: values.joinedMonth, active: true }), 'Person added.');
+      return;
+    }
+    if (kind === 'month') {
+      var monthKey = values.choice === '__new' ? values.newMonth : values.choice;
+      saved(call('apiSaveMonth', state.initData, {
+        monthKey: monthKey,
+        label: values.label,
+        targetUsd: values.targetUsd,
+        perPersonUsd: values.perPersonUsd,
+        applyDefault: values.applyDefault ? 'yes' : '',
+        instalments: [
+          { amountUsd: values.i1, due: values.i1due },
+          { amountUsd: values.i2, due: values.i2due },
+          { amountUsd: values.i3, due: values.i3due }
+        ]
+      }), 'Month saved.');
+      state.monthChoice = monthKey;
+      return;
+    }
+    if (kind === 'fx') saved(call('apiSetFx', state.initData, values.rate), 'Rate saved.');
+    if (kind === 'import') saved(call('apiImport', state.initData, values.text));
+    if (kind === 'split-pay') {
+      submitSplitPay(values);
+    }
+  }
+  function onClick(event) {
+    var button = event.target.closest ? event.target.closest('[data-action]') : null;
+    if (!button) return;
+    var action = button.getAttribute('data-action');
+    var id = button.getAttribute('data-id');
+    if (action === 'copy-iban') { copyPaymentDetails(button.getAttribute('data-iban')); return; }
+    if (action === 'copy-payment-details') { copyPaymentDetails(); return; }
+    if (state.busy) return;
+    if (action === 'test-reminder') { saved(call('apiTestReminder', state.initData), 'Test reminder sent only to you.'); return; }
+    if (action === 'setup-triggers') { saved(call('apiSetupTriggers', state.initData), 'Timers are ready. Your message switches have not changed.'); return; }
+    if (action === 'retry') { refresh(); return; }
+    if (action === 'tab') {
+      state.tab = button.getAttribute('data-tab');
+      state.notice = '';
+      if (state.tab === 'company') { loadLedger(); return; }
+      render();
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (action === 'month') { selectMonth(button.getAttribute('data-month')); return; }
+    if (action === 'claim') { saved(call('apiClaim', state.initData, id), ''); return; }
+    if (action === 'approve-claim') { saved(call('apiDecideClaim', state.initData, id, 'approve'), 'Name confirmed.'); return; }
+    if (action === 'reject-claim') { saved(call('apiDecideClaim', state.initData, id, 'reject'), 'Request sent back.'); return; }
+    if (action === 'confirm-pay') { saved(call('apiDecidePayment', state.initData, id, 'confirm'), 'Payment confirmed.'); return; }
+    if (action === 'reject-pay') {
+      if (!window.confirm('Reject this payment? It will not count as received.')) return;
+      saved(call('apiDecidePayment', state.initData, id, 'reject'), 'Payment rejected.');
+      return;
+    }
+    if (action === 'open-split') {
+      state.splitForm = { paymentId: id, shares: [{ personId: '', amountUsd: '' }] };
+      state.error = '';
+      render({ keepScroll: true });
+      return;
+    }
+    if (action === 'cancel-split') {
+      state.splitForm = null;
+      state.error = '';
+      render({ keepScroll: true });
+      return;
+    }
+    if (action === 'confirm-split') {
+      syncSplitFormFromDom();
+      var form = document.querySelector('form[data-form="split-pay"]');
+      submitSplitPay(form ? valuesOf(form) : { paymentId: id });
+      return;
+    }
+    if (action === 'add-split-row') {
+      syncSplitFormFromDom();
+      if (!state.splitForm || state.splitForm.paymentId !== id) state.splitForm = { paymentId: id, shares: [{ personId: '', amountUsd: '' }] };
+      if (state.splitForm.shares.length < 10) state.splitForm.shares.push({ personId: '', amountUsd: '' });
+      render({ keepScroll: true });
+      return;
+    }
+    if (action === 'remove-split-row') {
+      syncSplitFormFromDom();
+      var index = Number(button.getAttribute('data-index'));
+      if (state.splitForm && state.splitForm.paymentId === id && state.splitForm.shares.length > 1 && index >= 0) {
+        state.splitForm.shares.splice(index, 1);
+      }
+      render({ keepScroll: true });
+      return;
+    }
+    if (action === 'premap') {
+      var input = document.querySelector('[data-premap="' + id + '"]');
+      saved(call('apiPremap', state.initData, id, input ? input.value : ''), 'Telegram ID linked.');
+      return;
+    }
+    if (action === 'revoke') {
+      if (!window.confirm('Remove this link? They will need to pick their name again.')) return;
+      saved(call('apiRevokeLink', state.initData, id), 'Link removed.');
+      return;
+    }
+    if (action === 'toggle-person') {
+      var active = button.getAttribute('data-active') !== 'yes';
+      saved(call('apiSavePerson', state.initData, {
+        id: id,
+        name: button.getAttribute('data-name'),
+        joinedMonth: button.getAttribute('data-joined'),
+        active: active
+      }), active ? 'Person activated.' : 'Person paused.');
+      return;
+    }
+    if (action === 'save-amount') {
+      var field = document.querySelector('[data-amount-for="' + button.getAttribute('data-person') + '"]');
+      saved(call('apiSaveObligation', state.initData, {
+        personId: button.getAttribute('data-person'),
+        monthKey: button.getAttribute('data-month'),
+        amountUsd: field ? field.value : ''
+      }), 'Amount saved.');
+      return;
+    }
+    if (action === 'edit-line') {
+      var lines = (state.ledger && state.ledger.lines) || [];
+      for (var i = 0; i < lines.length; i++) {
+        if (lines[i].id === id) {
+          state.ledgerForm = {
+            id: lines[i].id,
+            date: lines[i].date,
+            description: lines[i].description,
+            zar: moneyInput(lines[i].zarCents),
+            monthKey: lines[i].monthKey,
+            entryType: lines[i].entryType === 'direct' ? 'direct' : 'transfer'
+          };
+        }
+      }
+      render({ keepScroll: true });
+      return;
+    }
+    if (action === 'cancel-line') {
+      state.ledgerForm = { id: '', date: '', description: '', zar: '', monthKey: state.monthKey, entryType: 'transfer' };
+      render({ keepScroll: true });
+      return;
+    }
+    if (action === 'void-line') {
+      if (!window.confirm('Remove this company line? It stays in the sheet as removed, and it leaves the totals.')) return;
+      saved(call('apiVoidLedger', state.initData, id), 'Line removed.');
+    }
+  }
+  function chooseDemo(who) {
+    state.who = who;
+    state.boot = null;
+    state.ledger = null;
+    state.monthKey = '';
+    state.monthChoice = '';
+    state.tab = 'month';
+    state.notice = '';
+    state.error = '';
+    state.loading = true;
+    render();
+    fetch('/demo/init?who=' + encodeURIComponent(who)).then(function (res) { return res.json(); }).then(function (data) {
+      state.initData = data.initData;
+      return refresh();
+    }).catch(function () {
+      state.loading = false;
+      state.error = 'The preview server did not answer.';
+      render();
+    });
+  }
+  function start() {
+    applyTheme();
+    window.addEventListener('online', function () { state.offline = false; if (state.initData) refresh(); else render(); });
+    window.addEventListener('offline', function () { state.offline = true; render(); });
+    var tg = window.Telegram && window.Telegram.WebApp;
+    if (tg && tg.onEvent) tg.onEvent('themeChanged', applyTheme);
+    document.getElementById('app').addEventListener('click', onClick);
+    document.getElementById('app').addEventListener('submit', onSubmit);
+    document.getElementById('app').addEventListener('change', function (event) {
+      if (event.target && event.target.name === 'choice') {
+        state.monthChoice = event.target.value;
+        render({ keepScroll: true });
+      }
+    });
+    document.getElementById('demo').addEventListener('click', function (event) {
+      var button = event.target.closest ? event.target.closest('[data-who]') : null;
+      if (button) chooseDemo(button.getAttribute('data-who'));
+    });
+    if (window.__PREVIEW_DEMO__) {
+      document.getElementById('demo').hidden = false;
+      chooseDemo('ari');
+      return;
+    }
+    var tries = 0;
+    (function waitForTelegram() {
+      var initData = readInit();
+      if (!initData && tries > 20 && !state.triedTopLocation && window.google && google.script && google.script.url) {
+        state.triedTopLocation = true;
+        google.script.url.getLocation(function (loc) {
+          var rawHash = String((loc && loc.hash) || '');
+          var sm = /tgWebAppColorScheme=(light|dark)/.exec(rawHash);
+          if (sm) {
+            document.documentElement.setAttribute('data-theme', sm[1]);
+            var tcm = document.querySelector('meta[name="theme-color"]');
+            if (tcm) tcm.setAttribute('content', sm[1] === 'light' ? '#f4f5f3' : '#0f0f10');
+          }
+          var top = extractInit(null, rawHash);
+          if (top.indexOf('hash=') === -1) {
+            var dec = rawHash;
+            for (var d = 0; d < 3 && dec.indexOf('tgWebAppData=') !== -1 && dec.indexOf('hash=') === -1; d++) {
+              try { dec = decodeURIComponent(dec); } catch (e) { break; }
+            }
+            var at = dec.indexOf('tgWebAppData=');
+            if (at !== -1) {
+              var rest = dec.slice(at + 'tgWebAppData='.length);
+              var cut = rest.search(/&tgWebApp[A-Za-z]+=/);
+              var cand = cut === -1 ? rest : rest.slice(0, cut);
+              if (cand.indexOf('hash=') !== -1) top = cand;
+            }
+          }
+          state.initData = top;
+          if (!top) { state.loading = false; state.boot = null; render(); return; }
+          refresh();
+        });
+        return;
+      }
+      if (initData || tries > 20) {
+        state.initData = initData;
+        if (!initData) {
+          state.loading = false;
+          state.boot = null;
+          render();
+          return;
+        }
+        refresh();
+        return;
+      }
+      tries += 1;
+      setTimeout(waitForTelegram, 50);
+    })();
+  }
+  start();
+})();
+  </script>
+</body>
+</html>
