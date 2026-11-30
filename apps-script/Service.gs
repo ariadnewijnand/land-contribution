@@ -117,7 +117,8 @@ function createService(store, options) {
         note: rows[i].note || '',
         status: rows[i].status,
         submittedAt: rows[i].submittedAt || '',
-        parentPaymentId: rows[i].parentPaymentId || ''
+        parentPaymentId: rows[i].parentPaymentId || '',
+        source: rows[i].source || ''
       });
     }
     mine.sort(function (a, b) {
@@ -168,7 +169,8 @@ function createService(store, options) {
           amountUsdCents: figures.confirmed[c].amountUsdCents,
           paidOn: figures.confirmed[c].paidOn,
           status: 'confirmed',
-          label: figures.kind === 'transfer' ? 'One transfer' : 'Instalment ' + (c + 1)
+          label: figures.kind === 'transfer' ? 'One transfer' : 'Instalment ' + (c + 1),
+          byAdmin: figures.confirmed[c].source === 'admin'
         });
       }
       for (var d = 0; d < figures.pending.length; d++) {
@@ -730,6 +732,53 @@ function createService(store, options) {
             submittedAt: payment.submittedAt
           }
         };
+      });
+    },
+
+    adminLogPayment: function (session, input) {
+      input = input || {};
+      if (!isAdmin(session)) return fail('not_admin', 'Only Ari can log a payment for someone.');
+      var setupError = notReady();
+      if (setupError) return setupError;
+      var person = store.getPerson(String(input.personId || ''));
+      if (!person) return fail('bad_person', 'Choose who this payment is from.');
+      if (!person.active) return fail('inactive', person.name + ' is paused. Activate them first.');
+      var amount = parseUsdToCents(input.amountUsd, { maxCents: MAX_PAYMENT_CENTS });
+      if (!amount.ok) return fail('bad_amount', 'Enter an amount in dollars, like 200 or 200.00.');
+      if (!isValidDateOnly(String(input.paidOn || ''))) return fail('bad_date', 'Enter the date the money was sent.');
+      if (input.paidOn > today()) return fail('bad_date', 'That date is still in the future.');
+      if (input.paidOn < '2026-08-01') return fail('bad_date', 'Use a date on or after 1 Aug 2026.');
+      if (!isTrackedMonth(input.monthKey) || !store.getMonth(input.monthKey)) {
+        return fail('bad_month', 'Choose the contribution month this payment is for.');
+      }
+      var note = cleanText(input.note || '', 140);
+      var key = String(input.idempotencyKey || '');
+      if (!/^[A-Za-z0-9_-]{8,80}$/.test(key)) return fail('bad_key', 'Please try sending that again.');
+      return store.withLock(function () {
+        var existing = store.findPaymentByIdempotency(person.id, key);
+        if (existing) return { ok: true, idempotent: true, paymentId: existing.id, status: existing.status };
+        var stamp = nowIso();
+        var payment = {
+          id: store.nextId('pay'),
+          personId: person.id,
+          monthKey: input.monthKey,
+          amountUsdCents: amount.cents,
+          paidOn: input.paidOn,
+          note: note,
+          status: 'confirmed',
+          idempotencyKey: key,
+          source: 'admin',
+          submittedAt: stamp,
+          decidedAt: stamp,
+          decidedBy: String(session.telegramUserId),
+          telegramUserId: String(session.telegramUserId)
+        };
+        store.insertPayment(payment);
+        features.clearPaidLateFlags(person.id, payment.monthKey);
+        audit(session, 'admin_log_payment', 'payment', payment.id,
+          payment.monthKey + ' ' + payment.amountUsdCents + ' logged by admin for ' + person.name);
+        // No Telegram pings: the member may have no linked Telegram, and Ari logged it herself.
+        return { ok: true, idempotent: false, paymentId: payment.id, status: payment.status, personName: person.name };
       });
     },
 

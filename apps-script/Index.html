@@ -250,6 +250,8 @@
     lateError: '',
     settingsDraft: null,
     pay: { amount: '', paidOn: '', note: '', monthKey: '' },
+    adminPay: { personId: '', amount: '', paidOn: '', note: '', monthKey: '' },
+    adminPayKey: '',
     ledgerForm: { id: '', date: '', description: '', zar: '', monthKey: '', entryType: 'transfer' },
     monthChoice: '',
     splitForm: null
@@ -606,7 +608,8 @@
     for (var i = 0; i < payments.length; i++) {
       var item = payments[i];
       var pending = item.status === 'pending';
-      lines += '<div class="payline' + (pending ? ' pending' : '') + '"><span>' + esc(item.label) + '<small>' + esc(shownDate(item.paidOn)) + '</small></span><span>' + esc(usd(item.amountUsdCents)) + '<small>' + esc(pending ? 'Waiting for Ari' : 'Confirmed') + '</small></span></div>';
+      var statusLabel = pending ? 'Waiting for Ari' : (item.byAdmin ? 'Confirmed · logged by Ari' : 'Confirmed');
+      lines += '<div class="payline' + (pending ? ' pending' : '') + '"><span>' + esc(item.label) + '<small>' + esc(shownDate(item.paidOn)) + '</small></span><span>' + esc(usd(item.amountUsdCents)) + '<small>' + esc(statusLabel) + '</small></span></div>';
     }
     if (!payments.length) lines = '<p class="tiny">Nothing confirmed yet.</p>';
     var pendingNote = person.pendingUsdCents ? '<p class="tiny pending">' + esc(usd(person.pendingUsdCents)) + ' is pending and is not counted yet.</p>' : '';
@@ -704,6 +707,7 @@
       var item = history[h];
       var label = item.status === 'confirmed' ? 'Confirmed' : item.status === 'rejected' ? 'Rejected' : 'Pending';
       rows += '<article class="person"><div class="row"><strong>' + esc(usd(item.amountUsdCents)) + '</strong><span class="tag ' + (item.status === 'confirmed' ? 'ok' : item.status === 'rejected' ? 'bad' : 'warn') + '">' + label + '</span></div>' +
+        (item.source === 'admin' ? '<span class="tag">Logged by Ari</span>' : '') +
         '<p class="tiny">' + esc(paymentMonthLabel(item.monthKey)) + ' · sent ' + esc(shownDate(item.paidOn)) + (item.submittedAt ? ' · logged ' + esc(prettyWhen(item.submittedAt)) : '') + '</p>' +
         (item.note ? '<p>' + esc(item.note) + '</p>' : '') + '</article>';
     }
@@ -873,8 +877,31 @@
     (admin.lateFlags || []).forEach(function (flag) {
       lateRows += '<article class="person"><h3>' + esc(flag.personName) + '</h3><p class="tiny">' + esc(flag.monthKey) + ' · expected ' + esc(prettyDate(flag.expectedDate)) + '</p>' + (flag.note ? '<p>' + esc(flag.note) + '</p>' : '') + '</article>';
     });
+    var adminPeople = '';
+    var activePeople = roster.filter(function (p) { return p.active; });
+    var chosenPerson = state.adminPay.personId;
+    for (var ap = 0; ap < activePeople.length; ap++) {
+      adminPeople += '<option value="' + esc(activePeople[ap].id) + '"' + (activePeople[ap].id === chosenPerson ? ' selected' : '') + '>' + esc(activePeople[ap].name) + '</option>';
+    }
+    var adminMonths = '';
+    var payMonths = state.boot.months || months;
+    var adminMonthSelected = state.adminPay.monthKey || state.monthKey;
+    for (var am = 0; am < payMonths.length; am++) {
+      adminMonths += '<option value="' + esc(payMonths[am].monthKey) + '"' + (payMonths[am].monthKey === adminMonthSelected ? ' selected' : '') + '>' + esc(payMonths[am].label) + '</option>';
+    }
+    var adminPayForm = '<section class="card"><h2>Log a payment for someone</h2>' +
+      '<p class="hint">Use this when someone cannot log it themselves. It is saved as confirmed straight away, and they will not get a Telegram message.</p>' +
+      '<form data-form="admin-pay"><label for="adminPerson">Who paid</label><select id="adminPerson" name="personId" required>' +
+      '<option value="">Choose a person</option>' + adminPeople + '</select>' +
+      '<label for="adminMonthKey">This payment is for</label><select id="adminMonthKey" name="monthKey">' + adminMonths + '</select>' +
+      '<label for="adminAmount">Amount in dollars</label><input id="adminAmount" name="amount" inputmode="decimal" autocomplete="off" placeholder="200.00" value="' + esc(state.adminPay.amount || '') + '"' + (state.busy ? ' disabled' : '') + '>' +
+      '<label for="adminPaidOn">Date they sent it</label><input id="adminPaidOn" name="paidOn" type="date" value="' + esc(state.adminPay.paidOn || todaySast()) + '"' + (state.busy ? ' disabled' : '') + '>' +
+      '<label for="adminNote">Note, optional</label><input id="adminNote" name="note" maxlength="140" autocomplete="off" placeholder="Short note, only you see this" value="' + esc(state.adminPay.note || '') + '"' + (state.busy ? ' disabled' : '') + '>' +
+      '<p class="tiny">No late note is needed here. If they will be late with the rest of the month, ask Lucas to add one for them. It clears once the month is paid in full.</p>' +
+      '<button class="primary" type="submit"' + (state.busy ? ' disabled' : '') + '>Save as confirmed</button></form></section>';
     return header() + banner() + '<section class="sheet"><h2>Names waiting</h2>' + (claims || '<p>Nobody is waiting.</p>') + '</section>' +
       '<section class="sheet"><h2>Payments waiting</h2>' + (pays || '<p>No payments waiting.</p>') + '</section>' +
+      adminPayForm +
       '<section class="sheet"><h2>Late payments</h2>' + (lateRows || '<p>No delays flagged.</p>') + '</section>' + notificationSettings(admin) +
       '<section class="card"><h2>Rand rate</h2><p class="hint">1 rand equals this many dollars. It is a fixed number, not the bank rate.</p><form data-form="fx"><label for="fx">Rate</label><input id="fx" name="rate" value="' + esc(state.boot.fx || '0.0605') + '"><button class="primary" type="submit">Save rate</button></form></section>' +
       '<section class="card"><h2>People</h2><form data-form="person"><label for="pname">Add someone</label><input id="pname" name="name" required maxlength="60" placeholder="Their name"><label for="pjoin">First month</label><input id="pjoin" name="joinedMonth" type="month" min="2026-08" value="2026-08"><button class="primary" type="submit">Add person</button></form>' + people + '</section>' +
@@ -1170,6 +1197,41 @@
         state.pay = { amount: '', paidOn: '', note: '', monthKey: values.monthKey };
         state.payKey = '';
         state.flash = 'Saved. It stays pending until Ari confirms it.';
+        refresh();
+      }, failNet);
+      return;
+    }
+    if (kind === 'admin-pay') {
+      state.adminPay = {
+        personId: values.personId,
+        amount: values.amount,
+        paidOn: values.paidOn,
+        note: values.note,
+        monthKey: values.monthKey
+      };
+      if (!state.adminPayKey) state.adminPayKey = newKey();
+      var adminKey = state.adminPayKey;
+      state.busy = true;
+      state.error = '';
+      render({ keepScroll: true });
+      call('apiAdminLogPayment', state.initData, {
+        personId: values.personId,
+        amountUsd: values.amount,
+        paidOn: values.paidOn,
+        monthKey: values.monthKey,
+        note: values.note,
+        idempotencyKey: adminKey
+      }).then(function (res) {
+        state.busy = false;
+        if (!res || !res.ok) {
+          state.error = (res && res.message) || 'That did not save.';
+          render({ keepScroll: true });
+          return;
+        }
+        state.adminPay = { personId: values.personId, amount: '', paidOn: '', note: '', monthKey: values.monthKey };
+        state.adminPayKey = '';
+        var who = res.personName || 'them';
+        state.flash = 'Saved and confirmed for ' + who + '.';
         refresh();
       }, failNet);
       return;

@@ -86,6 +86,8 @@ function routeApi_(service, session, name, rest) {
       return service.premap(session, rest[0], rest[1]);
     case 'apiSubmitPayment':
       return service.submitPayment(session, rest[0]);
+    case 'apiAdminLogPayment':
+      return service.adminLogPayment(session, rest[0]);
     case 'apiDecidePayment':
       return service.decidePayment(session, rest[0], rest[1]);
     case 'apiSplitPayment':
@@ -153,6 +155,7 @@ function apiDecideClaim(initData, linkId, decision) { return gasDispatch_('apiDe
 function apiRevokeLink(initData, linkId) { return gasDispatch_('apiRevokeLink', [initData, linkId]); }
 function apiPremap(initData, personId, telegramUserId) { return gasDispatch_('apiPremap', [initData, personId, telegramUserId]); }
 function apiSubmitPayment(initData, payload) { return gasDispatch_('apiSubmitPayment', [initData, payload]); }
+function apiAdminLogPayment(initData, payload) { return gasDispatch_('apiAdminLogPayment', [initData, payload]); }
 function apiDecidePayment(initData, paymentId, decision) { return gasDispatch_('apiDecidePayment', [initData, paymentId, decision]); }
 function apiSplitPayment(initData, payload, maybeShares) { return gasDispatch_('apiSplitPayment', [initData, payload, maybeShares]); }
 function apiGetLedger(initData, monthKey) { return gasDispatch_('apiGetLedger', [initData, monthKey]); }
