@@ -179,9 +179,11 @@
     .company-summary .received { font-size:31px; letter-spacing:-.7px; font-weight:600; margin-top:3px; font-variant-numeric:tabular-nums; }
     .company-total-usd { font-size:17px; color:var(--hint); margin-top:1px; }
     .company-period { margin-top:14px; font-size:12px; color:var(--hint); }
-    .company-cumulative { padding-top:12px; margin-top:16px; border-top:1px solid var(--line); display:flex; flex-direction:column; gap:4px; }
-    .company-cumulative-label { font-size:11px; color:var(--hint); }
-    .company-cumulative-amount { font-size:13px; font-weight:500; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+    .company-in-label { margin-top:8px; font-size:12px; color:var(--hint); }
+    .company-cumulative { padding-top:12px; margin-top:16px; border-top:1px solid var(--line); display:flex; flex-direction:column; gap:10px; }
+    .company-cumulative-heading { font-size:12px; font-weight:500; color:var(--text); margin:0 0 2px; }
+    .company-cumulative-label { font-size:12px; color:var(--hint); }
+    .company-cumulative-amount { text-align:right; font-size:13px; font-weight:500; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
     .company-split { margin-top:14px; display:flex; flex-direction:column; gap:10px; }
     .company-split-row { display:flex; justify-content:space-between; align-items:flex-start; gap:14px; }
     .company-split-label { font-size:12px; color:var(--hint); }
@@ -752,19 +754,32 @@
       '<p class="tiny">The group list shows the amount, not this note.</p><button class="primary" type="submit"' + (state.busy ? ' disabled' : '') + '>' + (state.busy ? 'Saving…' : 'I\'ve sent this') + '</button></form></section>' +
       lateForm() + '<section class="sheet"><h2>Your history</h2>' + (rows || '<p>Nothing logged yet.</p>') + '</section>' + nav();
   }
+  function companyAmountStack(zarCents, usdCents) {
+    return '<span class="company-split-amount">' + esc(zar(Math.abs(zarCents || 0))) + '<small>' + esc(usd(usdCents || 0)) + '</small></span>';
+  }
+  function companyMidDot(zarCents, usdCents) {
+    return esc(zar(Math.abs(zarCents || 0))) + ' · ' + esc(usd(usdCents || 0));
+  }
   function companySplitHtml(ledger) {
     var transferTotals = ledger.transferTotals || { zarCents: 0, usdCents: 0 };
     var directTotals = ledger.directTotals || { zarCents: 0, usdCents: 0 };
     var still = ledger.still || { zarCents: 0, usdCents: 0, ahead: false };
-    var stillLabel = still.ahead ? 'Ahead by' : 'Still to transfer';
-    var stillHint = still.ahead
-      ? 'More has already gone to the company, or been paid directly, than was received in contributions this month (converted at the fixed rate).'
-      : 'Contributions received this month, converted to rand at the fixed rate, minus transfers and costs already paid directly.';
-    return '<div class="company-split">' +
-      '<div class="company-split-row"><span class="company-split-label">Transferred</span><span class="company-split-amount">' + esc(zar(transferTotals.zarCents)) + '<small>' + esc(usd(transferTotals.usdCents)) + '</small></span></div>' +
-      '<div class="company-split-row"><span class="company-split-label">Paid directly by Ari</span><span class="company-split-amount">' + esc(zar(directTotals.zarCents)) + '<small>' + esc(usd(directTotals.usdCents)) + '</small></span></div>' +
-      '<div class="company-split-row company-still"><span class="company-split-label">' + stillLabel + '</span><span class="company-split-amount">' + esc(zar(Math.abs(still.zarCents))) + '<small>' + esc(usd(still.usdCents)) + '</small></span></div>' +
-      '<p class="company-still-hint">' + stillHint + '</p></div>';
+    var stillLabel = still.ahead ? 'Advanced by Ari this month' : 'Still to transfer this month';
+    var carry = ledger.carryover || {};
+    var carryZar = Number(carry.zarCents);
+    var showCarry = !!(ledger.hasEarlierMonths || carry.present) && isFinite(carryZar) && carryZar !== 0;
+    var html = '<div class="company-split">' +
+      '<div class="company-split-row"><span class="company-split-label">Minus Transferred</span>' + companyAmountStack(transferTotals.zarCents, transferTotals.usdCents) + '</div>' +
+      '<div class="company-split-row"><span class="company-split-label">Minus Paid directly by Ari</span>' + companyAmountStack(directTotals.zarCents, directTotals.usdCents) + '</div>' +
+      '<div class="company-split-row company-still"><span class="company-split-label">' + stillLabel + '</span>' + companyAmountStack(still.zarCents, still.usdCents) + '</div>';
+    if (showCarry) {
+      var carryLabel = carry.ahead ? 'Advanced by Ari' : 'Still to transfer from earlier months';
+      var overall = ledger.overall || { zarCents: 0, usdCents: 0, ahead: false };
+      var overallLabel = overall.ahead ? 'Advanced by Ari overall' : 'Still to transfer overall';
+      html += '<div class="company-split-row"><span class="company-split-label">' + carryLabel + '</span>' + companyAmountStack(carry.zarCents, carry.usdCents) + '</div>' +
+        '<div class="company-split-row company-still"><span class="company-split-label">' + overallLabel + '</span>' + companyAmountStack(overall.zarCents, overall.usdCents) + '</div>';
+    }
+    return html + '</div>';
   }
   function companyView() {
     var ledger = state.ledger;
@@ -795,13 +810,20 @@
         (form.id ? '<button class="secondary" type="button" data-action="cancel-line">Cancel edit</button>' : '') +
         '<p class="tiny">Dollars use a fixed rate: 1 rand = ' + esc(ledger.fx) + ' dollars. Changing the rate updates these dollar amounts. It does not change anyone\'s contribution.</p></section>';
     }
+    var all = ledger.all || {};
+    var allOutZar = all.outflowZarCents != null ? all.outflowZarCents : (ledger.cumulative && ledger.cumulative.zarCents || 0);
+    var allOutUsd = all.outflowUsdCents != null ? all.outflowUsdCents : (ledger.cumulative && ledger.cumulative.usdCents || 0);
+    var allStillLabel = all.ahead ? 'Advanced by Ari' : 'Still to transfer';
     return body + '<section class="card company-summary"><h2>Money to the company</h2>' +
       '<div class="company-month"><p class="company-period">This month · ' + esc(state.boot.month && state.boot.month.label || state.monthKey) + '</p>' +
-      '<p class="received">' + esc(zar(ledger.monthTotals.zarCents)) + '</p><p class="company-total-usd">' + esc(usd(ledger.monthTotals.usdCents)) + '</p>' +
-      '<p class="tiny">Transfers &amp; cash spends counted in this month.</p></div>' +
+      '<p class="company-in-label">Came in this month</p>' +
+      '<p class="received">' + esc(zar(ledger.receivedZarCents || 0)) + '</p><p class="company-total-usd">' + esc(usd(ledger.receivedUsdCents || 0)) + '</p>' +
+      '<p class="tiny">Confirmed contributions, converted to rand at the fixed rate (1 rand = ' + esc(ledger.fx) + ' dollars).</p></div>' +
       companySplitHtml(ledger) +
-      '<div class="company-cumulative"><span class="company-cumulative-label">All months total</span><span class="company-cumulative-amount">' +
-      esc(zar(ledger.cumulative.zarCents)) + ' · ' + esc(usd(ledger.cumulative.usdCents)) + '</span></div></section>' +
+      '<div class="company-cumulative"><p class="company-cumulative-heading">All months</p>' +
+      '<div class="company-split-row"><span class="company-cumulative-label">Came in (all confirmed contributions)</span><span class="company-cumulative-amount">' + companyMidDot(all.receivedZarCents, all.receivedUsdCents) + '</span></div>' +
+      '<div class="company-split-row"><span class="company-cumulative-label">Transferred or paid directly</span><span class="company-cumulative-amount">' + companyMidDot(allOutZar, allOutUsd) + '</span></div>' +
+      '<div class="company-split-row company-still"><span class="company-cumulative-label">' + allStillLabel + '</span><span class="company-cumulative-amount">' + companyMidDot(all.stillZarCents, all.stillUsdCents) + '</span></div></div></section>' +
       '<section class="sheet"><div class="section-heading"><h2>Transfers &amp; cash spends</h2></div>' +
       (lines || '<p>No transfers or farm spends for this view yet.</p>') + '</section>' + editor + nav();
   }

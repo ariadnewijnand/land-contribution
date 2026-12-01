@@ -256,6 +256,30 @@ function ledgerTypeLabel(type) {
   return type === 'direct' ? 'Paid directly by Ari' : 'Transfer to company account';
 }
 
+// v18.8: one rand-path conversion for received, outflow, and still-to-transfer.
+function companyPosition(receivedUsdCents, outflowZarCents, fx) {
+  var receivedUsd = (typeof receivedUsdCents === 'number' && Number.isSafeInteger(receivedUsdCents) && receivedUsdCents >= 0)
+    ? receivedUsdCents
+    : 0;
+  var outflowZar = (typeof outflowZarCents === 'number' && Number.isSafeInteger(outflowZarCents))
+    ? outflowZarCents
+    : 0;
+  var receivedZar = usdCentsToZarCents(receivedUsd, fx);
+  var receivedZarCents = receivedZar.ok ? receivedZar.cents : 0;
+  var outflowUsd = outflowZar >= 0 ? zarCentsToUsdCents(outflowZar, fx) : { ok: false };
+  var stillZarCents = receivedZarCents - outflowZar;
+  var stillUsd = zarCentsToUsdCents(Math.abs(stillZarCents), fx);
+  return {
+    receivedUsdCents: receivedUsd,
+    receivedZarCents: receivedZarCents,
+    outflowZarCents: outflowZar,
+    outflowUsdCents: outflowUsd.ok ? outflowUsd.cents : 0,
+    stillZarCents: stillZarCents,
+    stillUsdCents: stillUsd.ok ? stillUsd.cents : 0,
+    ahead: stillZarCents < 0
+  };
+}
+
 var MAX_SPLIT_SHARES = 10;
 var MAX_SPLIT_NOTE_CHARS = 240;
 

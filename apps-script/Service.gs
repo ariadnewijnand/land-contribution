@@ -976,17 +976,33 @@ function createService(store, options) {
         }
       }
       var receivedUsdCents = 0;
+      var priorReceivedUsdCents = 0;
+      var allReceivedUsdCents = 0;
       var payments = store.listPayments();
       for (var p = 0; p < payments.length; p++) {
         if (payments[p].status !== 'confirmed') continue;
+        allReceivedUsdCents += payments[p].amountUsdCents;
+        if (monthFilter && payments[p].monthKey < monthFilter) {
+          priorReceivedUsdCents += payments[p].amountUsdCents;
+        }
         if (monthFilter && payments[p].monthKey !== monthFilter) continue;
         receivedUsdCents += payments[p].amountUsdCents;
       }
-      var receivedZar = usdCentsToZarCents(receivedUsdCents, fx);
-      var receivedZarCents = receivedZar.ok ? receivedZar.cents : 0;
-      var stillZarCents = receivedZarCents - monthTotals.zarCents;
-      var stillAbs = Math.abs(stillZarCents);
-      var stillUsd = zarCentsToUsdCents(stillAbs, fx);
+      var priorOutZarCents = 0;
+      if (monthFilter) {
+        for (var r = 0; r < all.length; r++) {
+          if (all[r].monthKey < monthFilter) priorOutZarCents += all[r].zarCents;
+        }
+      }
+      var monthPos = companyPosition(receivedUsdCents, monthTotals.zarCents, fx);
+      var receivedZarCents = monthPos.receivedZarCents;
+      var stillZarCents = monthPos.stillZarCents;
+      var hasEarlierMonths = !!(monthFilter && monthFilter > START_MONTH);
+      var carryPos = companyPosition(priorReceivedUsdCents, priorOutZarCents, fx);
+      var overallReceivedUsdCents = monthFilter ? (priorReceivedUsdCents + receivedUsdCents) : allReceivedUsdCents;
+      var overallOutZarCents = monthFilter ? (priorOutZarCents + monthTotals.zarCents) : cumulative.zarCents;
+      var overallPos = companyPosition(overallReceivedUsdCents, overallOutZarCents, fx);
+      var allPos = companyPosition(allReceivedUsdCents, cumulative.zarCents, fx);
       return {
         ok: true,
         fx: fx,
@@ -999,8 +1015,29 @@ function createService(store, options) {
         receivedZarCents: receivedZarCents,
         still: {
           zarCents: stillZarCents,
-          usdCents: stillUsd.ok ? stillUsd.cents : 0,
-          ahead: stillZarCents < 0
+          usdCents: monthPos.stillUsdCents,
+          ahead: monthPos.ahead
+        },
+        hasEarlierMonths: hasEarlierMonths,
+        carryover: {
+          present: hasEarlierMonths,
+          zarCents: carryPos.stillZarCents,
+          usdCents: carryPos.stillUsdCents,
+          ahead: carryPos.ahead
+        },
+        overall: {
+          zarCents: overallPos.stillZarCents,
+          usdCents: overallPos.stillUsdCents,
+          ahead: overallPos.ahead
+        },
+        all: {
+          receivedUsdCents: allPos.receivedUsdCents,
+          receivedZarCents: allPos.receivedZarCents,
+          outflowZarCents: allPos.outflowZarCents,
+          outflowUsdCents: allPos.outflowUsdCents,
+          stillZarCents: allPos.stillZarCents,
+          stillUsdCents: allPos.stillUsdCents,
+          ahead: allPos.ahead
         },
         cumulative: cumulative
       };
