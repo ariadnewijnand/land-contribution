@@ -280,6 +280,47 @@ function companyPosition(receivedUsdCents, outflowZarCents, fx) {
   };
 }
 
+
+// v18.9: receipt photos for costs paid directly by Ari.
+var MAX_RECEIPT_BYTES = 2 * 1024 * 1024;
+var RECEIPTS_FOLDER_NAME = 'Land Contribution receipts';
+var RECEIPTS_FOLDER_SETTING = 'receipts_folder_id';
+
+function receiptFileName(ledgerId, date) {
+  var id = String(ledgerId || '').replace(/[^A-Za-z0-9_-]/g, '');
+  var day = String(date || '').replace(/[^0-9-]/g, '');
+  if (!id) return '';
+  return 'receipt_' + id + (day ? '_' + day : '') + '.jpg';
+}
+
+function parseReceiptImage(input) {
+  var raw = String(input == null ? '' : input).trim();
+  if (!raw) return { ok: false, error: 'bad_image', message: 'Choose a photo of the receipt.' };
+  var payload = raw;
+  var mime = 'image/jpeg';
+  var data = raw.match(/^data:([A-Za-z0-9.+-]+\/[A-Za-z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)$/);
+  if (data) {
+    mime = data[1].toLowerCase();
+    payload = data[2];
+  } else if (raw.indexOf('data:') === 0) {
+    return { ok: false, error: 'bad_image', message: 'Please send a photo of the receipt.' };
+  }
+  payload = payload.replace(/\s+/g, '');
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(payload) || payload.length < 32) {
+    return { ok: false, error: 'bad_image', message: 'That photo could not be read.' };
+  }
+  if (mime !== 'image/jpeg' && mime !== 'image/jpg') {
+    return { ok: false, error: 'bad_image', message: 'Please send a photo of the receipt.' };
+  }
+  var bytes = Math.floor(payload.length * 3 / 4);
+  if (payload.slice(-2) === '==') bytes -= 2;
+  else if (payload.slice(-1) === '=') bytes -= 1;
+  if (bytes > MAX_RECEIPT_BYTES) {
+    return { ok: false, error: 'too_large', message: 'That photo is too large. Try a smaller picture.' };
+  }
+  return { ok: true, base64: payload, mimeType: 'image/jpeg', byteLength: bytes };
+}
+
 var MAX_SPLIT_SHARES = 10;
 var MAX_SPLIT_NOTE_CHARS = 240;
 

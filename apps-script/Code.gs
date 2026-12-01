@@ -98,6 +98,12 @@ function routeApi_(service, session, name, rest) {
       return service.saveLedger(session, rest[0]);
     case 'apiVoidLedger':
       return service.voidLedger(session, rest[0]);
+    case 'apiSaveReceipt':
+      return service.saveReceipt(session, rest[0]);
+    case 'apiGetReceipt':
+      return service.getReceipt(session, rest[0]);
+    case 'apiRemoveReceipt':
+      return service.removeReceipt(session, rest[0]);
     case 'apiSavePerson':
       return service.savePerson(session, rest[0]);
     case 'apiSaveMonth':
@@ -161,6 +167,9 @@ function apiSplitPayment(initData, payload, maybeShares) { return gasDispatch_('
 function apiGetLedger(initData, monthKey) { return gasDispatch_('apiGetLedger', [initData, monthKey]); }
 function apiSaveLedger(initData, payload) { return gasDispatch_('apiSaveLedger', [initData, payload]); }
 function apiVoidLedger(initData, id) { return gasDispatch_('apiVoidLedger', [initData, id]); }
+function apiSaveReceipt(initData, payload) { return gasDispatch_('apiSaveReceipt', [initData, payload]); }
+function apiGetReceipt(initData, id) { return gasDispatch_('apiGetReceipt', [initData, id]); }
+function apiRemoveReceipt(initData, id) { return gasDispatch_('apiRemoveReceipt', [initData, id]); }
 function apiSavePerson(initData, payload) { return gasDispatch_('apiSavePerson', [initData, payload]); }
 function apiSaveMonth(initData, payload) { return gasDispatch_('apiSaveMonth', [initData, payload]); }
 function apiSaveObligation(initData, payload) { return gasDispatch_('apiSaveObligation', [initData, payload]); }

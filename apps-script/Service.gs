@@ -73,6 +73,18 @@ function createService(store, options) {
     return parsed.ok ? parsed.normalized : DEFAULT_FX;
   }
 
+  function receiptsDrive_() {
+    return options.receipts || createReceiptsDrive();
+  }
+
+  function ensureReceiptsFolder_() {
+    var existing = store.getSetting(RECEIPTS_FOLDER_SETTING, '');
+    var folder = receiptsDrive_().ensureFolder(RECEIPTS_FOLDER_NAME, existing);
+    if (!folder || !folder.id) throw new Error('Could not create the receipts folder in Google Drive.');
+    if (folder.id !== existing) store.setSetting(RECEIPTS_FOLDER_SETTING, folder.id);
+    return folder.id;
+  }
+
   function audit(session, action, entity, entityId, detail) {
     store.appendAudit({
       id: store.nextId('aud'),
@@ -944,7 +956,8 @@ function createService(store, options) {
           zarCents: line.zarCents,
           usdCents: usd.ok ? usd.cents : 0,
           monthKey: line.monthKey,
-          entryType: normalizeLedgerType(line.entryType, 'transfer')
+          entryType: normalizeLedgerType(line.entryType, 'transfer'),
+          hasReceipt: !!(line.receiptFileId && normalizeLedgerType(line.entryType, 'transfer') === 'direct')
         };
       }
       var all = rows.map(withUsd);
@@ -1075,7 +1088,7 @@ function createService(store, options) {
           existing.updatedAt = nowIso();
           store.updateLedger(existing);
           audit(session, 'edit_ledger', 'ledger', existing.id, monthKey + ' ' + zar.cents);
-          return { ok: true };
+          return { ok: true, id: existing.id };
         }
         var line = {
           id: store.nextId('cmp'),
@@ -1105,6 +1118,79 @@ function createService(store, options) {
         store.updateLedger(line);
         audit(session, 'void_ledger', 'ledger', line.id, line.monthKey);
         return { ok: true };
+      });
+    },
+
+    saveReceipt: function (session, input) {
+      if (!isAdmin(session)) return fail('not_admin', 'Only Ari can add a receipt.');
+      input = input || {};
+      var parsed = parseReceiptImage(input.image || input.imageBase64 || input.dataUrl || '');
+      if (!parsed.ok) return fail(parsed.error, parsed.message);
+      var id = String(input.id || '');
+      if (!id) return fail('not_found', 'That line was not found.');
+      return store.withLock(function () {
+        if (typeof store.ensureTableHeaders === 'function') store.ensureTableHeaders('CompanyLedger');
+        var line = store.getLedger(id);
+        if (!line || line.status !== 'active') return fail('not_found', 'That line was not found.');
+        if (normalizeLedgerType(line.entryType, 'transfer') !== 'direct') {
+          return fail('bad_type', 'Receipts can be added to costs paid directly by Ari.');
+        }
+        var filename = receiptFileName(line.id, line.date);
+        try {
+          var folderId = ensureReceiptsFolder_();
+          var savedFile = receiptsDrive_().saveJpeg(folderId, filename, parsed.base64);
+          var previous = line.receiptFileId || '';
+          line.receiptFileId = savedFile.id;
+          line.updatedAt = nowIso();
+          store.updateLedger(line);
+          if (previous && previous !== savedFile.id) {
+            try { receiptsDrive_().trash(previous); } catch (trashErr) {}
+          }
+          audit(session, previous ? 'replace_receipt' : 'add_receipt', 'ledger', line.id, filename);
+          return { ok: true, id: line.id };
+        } catch (err) {
+          return fail('drive_error', publicErrorMessage(err));
+        }
+      });
+    },
+
+    getReceipt: function (session, id) {
+      var denied = requireReader(session);
+      if (denied) return denied;
+      var line = store.getLedger(String(id || ''));
+      if (!line || line.status !== 'active' || normalizeLedgerType(line.entryType, 'transfer') !== 'direct' || !line.receiptFileId) {
+        return fail('not_found', 'That receipt was not found.');
+      }
+      try {
+        var file = receiptsDrive_().getJpeg(line.receiptFileId);
+        return {
+          ok: true,
+          mimeType: file.mimeType || 'image/jpeg',
+          image: 'data:' + (file.mimeType || 'image/jpeg') + ';base64,' + file.base64,
+          fileName: receiptFileName(line.id, line.date)
+        };
+      } catch (err) {
+        return fail('drive_error', publicErrorMessage(err));
+      }
+    },
+
+    removeReceipt: function (session, id) {
+      if (!isAdmin(session)) return fail('not_admin', 'Only Ari can remove a receipt.');
+      return store.withLock(function () {
+        var line = store.getLedger(String(id || ''));
+        if (!line || line.status !== 'active') return fail('not_found', 'That line was not found.');
+        var previous = line.receiptFileId || '';
+        if (!previous) return fail('not_found', 'That line does not have a receipt.');
+        try {
+          receiptsDrive_().trash(previous);
+        } catch (err) {
+          return fail('drive_error', publicErrorMessage(err));
+        }
+        line.receiptFileId = '';
+        line.updatedAt = nowIso();
+        store.updateLedger(line);
+        audit(session, 'remove_receipt', 'ledger', line.id, receiptFileName(line.id, line.date));
+        return { ok: true, id: line.id };
       });
     },
 
@@ -1452,6 +1538,78 @@ function createService(store, options) {
           message: 'Imported ' + counts.people + ' people, ' + counts.months + ' months, ' + counts.payments + ' payments and ' + counts.company + ' company lines.'
         };
       });
+    }
+  };
+}
+
+function createReceiptsDrive() {
+  function request_(method, url, options) {
+    options = options || {};
+    var token = ScriptApp.getOAuthToken();
+    var params = {
+      method: method,
+      headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+      muteHttpExceptions: true
+    };
+    if (options.contentType) params.contentType = options.contentType;
+    if (options.payload != null) params.payload = options.payload;
+    var resp = UrlFetchApp.fetch(url, params);
+    var code = resp.getResponseCode();
+    if (code < 200 || code >= 300) {
+      if (options.allowError) return { ok: false, status: code };
+      if (code === 401 || code === 403) {
+        throw new Error('Google still needs permission to save receipt photos in Drive. Ari needs to allow Drive access for this app, then try again.');
+      }
+      throw new Error('Could not use Google Drive for the receipt photo. Please try again.');
+    }
+    if (options.raw) return resp;
+    var text = resp.getContentText();
+    return text ? JSON.parse(text) : {};
+  }
+  return {
+    ensureFolder: function (name, existingId) {
+      if (existingId) {
+        var info = request_('get', 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(existingId) + '?fields=id,trashed,mimeType,name', { allowError: true });
+        if (info && (info.status === 401 || info.status === 403)) {
+          throw new Error('Google still needs permission to save receipt photos in Drive. Ari needs to allow Drive access for this app, then try again.');
+        }
+        if (info && info.id && !info.trashed && info.mimeType === 'application/vnd.google-apps.folder') {
+          return { ok: true, id: info.id, created: false };
+        }
+      }
+      var created = request_('post', 'https://www.googleapis.com/drive/v3/files?fields=id', {
+        contentType: 'application/json',
+        payload: JSON.stringify({ name: name, mimeType: 'application/vnd.google-apps.folder' })
+      });
+      if (!created || !created.id) throw new Error('Could not create the receipts folder in Google Drive.');
+      return { ok: true, id: created.id, created: true };
+    },
+    saveJpeg: function (folderId, filename, base64) {
+      var boundary = 'landreceipt' + String(Date.now());
+      var metadata = { name: filename, parents: [folderId], mimeType: 'image/jpeg' };
+      var body = '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' +
+        JSON.stringify(metadata) + '\r\n--' + boundary + '\r\nContent-Type: image/jpeg\r\nContent-Transfer-Encoding: base64\r\n\r\n' +
+        base64 + '\r\n--' + boundary + '--';
+      var created = request_('post', 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+        contentType: 'multipart/related; boundary=' + boundary,
+        payload: body
+      });
+      if (!created || !created.id) throw new Error('Could not save the receipt photo in Google Drive.');
+      return { ok: true, id: created.id };
+    },
+    getJpeg: function (fileId) {
+      var info = request_('get', 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId) + '?fields=id,trashed,mimeType,name');
+      if (!info || !info.id || info.trashed) throw new Error('That receipt photo was not found.');
+      var resp = request_('get', 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId) + '?alt=media', { raw: true });
+      var bytes = resp.getContent();
+      return { ok: true, base64: Utilities.base64Encode(bytes), mimeType: info.mimeType || 'image/jpeg', name: info.name || '' };
+    },
+    trash: function (fileId) {
+      request_('patch', 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId), {
+        contentType: 'application/json',
+        payload: JSON.stringify({ trashed: true })
+      });
+      return { ok: true };
     }
   };
 }

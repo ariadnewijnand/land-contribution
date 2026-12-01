@@ -9,7 +9,7 @@ var SHEET_TABLES_ = {
   Months: ['month_key', 'label', 'target_usd_cents', 'per_person_usd_cents', 'i1_cents', 'i1_due', 'i2_cents', 'i2_due', 'i3_cents', 'i3_due', 'created_at', 'updated_at'],
   Obligations: ['id', 'month_key', 'person_id', 'amount_usd_cents', 'custom', 'created_at', 'updated_at'],
   Payments: ['id', 'person_id', 'month_key', 'amount_usd_cents', 'paid_on', 'note', 'status', 'idempotency_key', 'source', 'submitted_at', 'decided_at', 'decided_by', 'telegram_user_id', 'parent_payment_id'],
-  CompanyLedger: ['id', 'entry_date', 'description', 'zar_cents', 'month_key', 'status', 'created_at', 'created_by', 'updated_at', 'entry_type'],
+  CompanyLedger: ['id', 'entry_date', 'description', 'zar_cents', 'month_key', 'status', 'created_at', 'created_by', 'updated_at', 'entry_type', 'receipt_file_id'],
   IdentityLinks: ['id', 'person_id', 'telegram_user_id', 'username', 'first_name', 'status', 'requested_at', 'decided_at', 'decided_by'],
   LateFlags: ['id', 'person_id', 'month_key', 'expected_date', 'note', 'status', 'created_at', 'updated_at', 'telegram_user_id'],
   NotificationLog: ['id', 'key', 'kind', 'person_id', 'recipient_id', 'month_key', 'due_date', 'text', 'status', 'created_at', 'sent_at', 'telegram_message_id'],
@@ -373,7 +373,8 @@ function createSheetStore() {
       createdAt: asText_(row.created_at),
       createdBy: asText_(row.created_by),
       updatedAt: asText_(row.updated_at),
-      entryType: normalizeLedgerType(row.entry_type, 'transfer')
+      entryType: normalizeLedgerType(row.entry_type, 'transfer'),
+      receiptFileId: asText_(row.receipt_file_id)
     };
   }
 
@@ -388,7 +389,8 @@ function createSheetStore() {
       created_at: line.createdAt || '',
       created_by: line.createdBy || '',
       updated_at: line.updatedAt || '',
-      entry_type: normalizeLedgerType(line.entryType, 'transfer')
+      entry_type: normalizeLedgerType(line.entryType, 'transfer'),
+      receipt_file_id: line.receiptFileId || ''
     };
   }
 
