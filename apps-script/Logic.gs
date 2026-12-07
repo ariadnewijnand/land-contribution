@@ -282,6 +282,89 @@ function companyPosition(receivedUsdCents, outflowZarCents, fx) {
 
 
 // v18.9: receipt photos for costs paid directly by Ari.
+// v18.10: when Ari has paid out more than came in, the Company card shows Owed to Ari.
+// v18.10 also tracks an optional transfer fee paid by Ari on each transfer (default €18).
+var DEFAULT_TRANSFER_FEE_EUR = 18;
+var DEFAULT_EUR_TO_ZAR = '18.8569';
+var MAX_FEE_EUR_CENTS = 20000;
+var MAX_EUR_ZAR_RATE = 100;
+
+function parseZarPerEurRate(rateStr) {
+  var match = String(rateStr == null ? '' : rateStr).trim().match(/^(\d+)(?:\.(\d{1,8}))?$/);
+  if (!match) return { ok: false, error: 'bad_rate' };
+  var whole = match[1];
+  var fracRaw = match[2] || '';
+  var den = fracRaw.length ? Math.pow(10, fracRaw.length) : 1;
+  var num = Number(whole) * den + (fracRaw ? Number(fracRaw) : 0);
+  if (!Number.isSafeInteger(num) || num <= 0) return { ok: false, error: 'bad_rate' };
+  if (num > MAX_EUR_ZAR_RATE * den) return { ok: false, error: 'bad_rate' };
+  var frac = fracRaw.replace(/0+$/, '');
+  var wholeNorm = whole.replace(/^0+/, '') || '0';
+  var normalized = frac ? wholeNorm + '.' + frac : wholeNorm;
+  if (normalized === '0') return { ok: false, error: 'bad_rate' };
+  return { ok: true, normalized: normalized, num: num, den: den };
+}
+
+function parseFeeEurToCents(input, allowEmpty) {
+  var raw = String(input == null ? '' : input).trim();
+  if (!raw) return allowEmpty ? { ok: true, empty: true, cents: 0 } : { ok: false, error: 'bad_amount' };
+  raw = raw.replace(/^€\s*/, '');
+  return parseMoneyToCents(raw, MAX_FEE_EUR_CENTS, true);
+}
+
+function eurCentsToZarCents(eurCents, rateStr) {
+  var rate = parseZarPerEurRate(rateStr);
+  if (!rate.ok) return rate;
+  if (typeof eurCents !== 'number' || !Number.isSafeInteger(eurCents) || eurCents < 0) {
+    return { ok: false, error: 'bad_amount' };
+  }
+  var numer = eurCents * rate.num;
+  if (!Number.isSafeInteger(numer)) return { ok: false, error: 'bad_amount' };
+  return { ok: true, cents: divRoundHalfUp_(numer, rate.den) };
+}
+
+function resolveTransferFee(input, options) {
+  options = options || {};
+  var isTransfer = options.entryType === 'transfer';
+  if (!isTransfer) return { ok: true, feeEurCents: 0, feeZarCents: 0 };
+  var rate = options.eurToZar || DEFAULT_EUR_TO_ZAR;
+  var rawEur = input && (input.feeEur != null ? input.feeEur : input.fee_eur);
+  var rawZar = input && (input.feeZar != null ? input.feeZar : (input.fee_zar != null ? input.fee_zar : input.feeZarCents));
+  var eur = parseFeeEurToCents(rawEur, true);
+  if (!eur.ok) return { ok: false, error: 'bad_fee', message: 'Enter the transfer fee in euros, or 0 if there was no fee.' };
+  var zarEmpty = rawZar == null || String(rawZar).trim() === '';
+  var zar;
+  if (zarEmpty) {
+    zar = { ok: true, empty: true, cents: 0 };
+  } else if (typeof rawZar === 'number' && Number.isSafeInteger(rawZar)) {
+    zar = { ok: true, cents: rawZar };
+  } else {
+    zar = parseMoneyToCents(rawZar, MAX_ZAR_CENTS, true);
+  }
+  if (!zar.ok) return { ok: false, error: 'bad_fee', message: 'Enter the transfer fee in rand, or 0 if there was no fee.' };
+  if (eur.empty && zar.empty) {
+    if (options.isNew) {
+      var defEur = (typeof options.defaultFeeEurCents === 'number' ? options.defaultFeeEurCents : DEFAULT_TRANSFER_FEE_EUR * 100);
+      var converted = eurCentsToZarCents(defEur, rate);
+      if (!converted.ok) return { ok: false, error: 'bad_fee', message: 'The euro-to-rand rate could not be used.' };
+      return { ok: true, feeEurCents: defEur, feeZarCents: converted.cents };
+    }
+    return {
+      ok: true,
+      feeEurCents: options.existing && options.existing.feeEurCents || 0,
+      feeZarCents: options.existing && options.existing.feeZarCents || 0
+    };
+  }
+  var feeEurCents = eur.empty ? 0 : eur.cents;
+  var feeZarCents = zar.empty ? 0 : zar.cents;
+  if (zar.empty && feeEurCents > 0) {
+    var made = eurCentsToZarCents(feeEurCents, rate);
+    if (!made.ok) return { ok: false, error: 'bad_fee', message: 'The euro-to-rand rate could not be used.' };
+    feeZarCents = made.cents;
+  }
+  return { ok: true, feeEurCents: feeEurCents, feeZarCents: feeZarCents };
+}
+
 var MAX_RECEIPT_BYTES = 2 * 1024 * 1024;
 var RECEIPTS_FOLDER_NAME = 'Land Contribution receipts';
 var RECEIPTS_FOLDER_SETTING = 'receipts_folder_id';

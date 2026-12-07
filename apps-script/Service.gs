@@ -73,6 +73,12 @@ function createService(store, options) {
     return parsed.ok ? parsed.normalized : DEFAULT_FX;
   }
 
+  function currentEurZar() {
+    var raw = store.getSetting('eur_to_zar', DEFAULT_EUR_TO_ZAR);
+    var parsed = parseZarPerEurRate(raw);
+    return parsed.ok ? parsed.normalized : DEFAULT_EUR_TO_ZAR;
+  }
+
   function receiptsDrive_() {
     return options.receipts || createReceiptsDrive();
   }
@@ -949,6 +955,9 @@ function createService(store, options) {
       });
       function withUsd(line) {
         var usd = zarCentsToUsdCents(line.zarCents, fx);
+        var typ = normalizeLedgerType(line.entryType, 'transfer');
+        var feeZar = typ === 'transfer' && line.feeZarCents > 0 ? line.feeZarCents : 0;
+        var feeUsd = feeZar ? zarCentsToUsdCents(feeZar, fx) : { ok: true, cents: 0 };
         return {
           id: line.id,
           date: line.date,
@@ -956,8 +965,11 @@ function createService(store, options) {
           zarCents: line.zarCents,
           usdCents: usd.ok ? usd.cents : 0,
           monthKey: line.monthKey,
-          entryType: normalizeLedgerType(line.entryType, 'transfer'),
-          hasReceipt: !!(line.receiptFileId && normalizeLedgerType(line.entryType, 'transfer') === 'direct')
+          entryType: typ,
+          hasReceipt: !!(line.receiptFileId && typ === 'direct'),
+          feeEurCents: typ === 'transfer' && line.feeEurCents > 0 ? line.feeEurCents : 0,
+          feeZarCents: feeZar,
+          feeUsdCents: feeUsd.ok ? feeUsd.cents : 0
         };
       }
       var all = rows.map(withUsd);
@@ -977,6 +989,7 @@ function createService(store, options) {
       var monthTotals = { zarCents: 0, usdCents: 0 };
       var transferTotals = { zarCents: 0, usdCents: 0 };
       var directTotals = { zarCents: 0, usdCents: 0 };
+      var feeTotals = { zarCents: 0, usdCents: 0, eurCents: 0, count: 0 };
       for (var n = 0; n < lines.length; n++) {
         monthTotals.zarCents += lines[n].zarCents;
         monthTotals.usdCents += lines[n].usdCents;
@@ -986,6 +999,12 @@ function createService(store, options) {
         } else {
           transferTotals.zarCents += lines[n].zarCents;
           transferTotals.usdCents += lines[n].usdCents;
+          if (lines[n].feeZarCents > 0) {
+            feeTotals.zarCents += lines[n].feeZarCents;
+            feeTotals.usdCents += lines[n].feeUsdCents || 0;
+            feeTotals.eurCents += lines[n].feeEurCents || 0;
+            feeTotals.count += 1;
+          }
         }
       }
       var receivedUsdCents = 0;
@@ -1002,28 +1021,43 @@ function createService(store, options) {
         receivedUsdCents += payments[p].amountUsdCents;
       }
       var priorOutZarCents = 0;
-      if (monthFilter) {
-        for (var r = 0; r < all.length; r++) {
-          if (all[r].monthKey < monthFilter) priorOutZarCents += all[r].zarCents;
+      var allFeeZarCents = 0;
+      var allFeeUsdCents = 0;
+      var allFeeEurCents = 0;
+      var allFeeCount = 0;
+      for (var r = 0; r < all.length; r++) {
+        if (all[r].feeZarCents > 0) {
+          allFeeZarCents += all[r].feeZarCents;
+          allFeeUsdCents += all[r].feeUsdCents || 0;
+          allFeeEurCents += all[r].feeEurCents || 0;
+          allFeeCount += 1;
+          if (monthFilter && all[r].monthKey < monthFilter) priorOutZarCents += all[r].feeZarCents;
         }
+        if (monthFilter && all[r].monthKey < monthFilter) priorOutZarCents += all[r].zarCents;
       }
-      var monthPos = companyPosition(receivedUsdCents, monthTotals.zarCents, fx);
+      var monthOutZarCents = monthTotals.zarCents + feeTotals.zarCents;
+      var monthPos = companyPosition(receivedUsdCents, monthOutZarCents, fx);
       var receivedZarCents = monthPos.receivedZarCents;
       var stillZarCents = monthPos.stillZarCents;
       var hasEarlierMonths = !!(monthFilter && monthFilter > START_MONTH);
       var carryPos = companyPosition(priorReceivedUsdCents, priorOutZarCents, fx);
       var overallReceivedUsdCents = monthFilter ? (priorReceivedUsdCents + receivedUsdCents) : allReceivedUsdCents;
-      var overallOutZarCents = monthFilter ? (priorOutZarCents + monthTotals.zarCents) : cumulative.zarCents;
+      var overallOutZarCents = monthFilter ? (priorOutZarCents + monthOutZarCents) : (cumulative.zarCents + allFeeZarCents);
       var overallPos = companyPosition(overallReceivedUsdCents, overallOutZarCents, fx);
-      var allPos = companyPosition(allReceivedUsdCents, cumulative.zarCents, fx);
+      var allPos = companyPosition(allReceivedUsdCents, cumulative.zarCents + allFeeZarCents, fx);
+      var suggestedFee = eurCentsToZarCents(DEFAULT_TRANSFER_FEE_EUR * 100, currentEurZar());
       return {
         ok: true,
         fx: fx,
+        eurToZar: currentEurZar(),
+        defaultFeeEur: DEFAULT_TRANSFER_FEE_EUR,
+        suggestedFeeZarCents: suggestedFee.ok ? suggestedFee.cents : 0,
         lines: lines,
         monthKey: monthFilter || 'all',
         monthTotals: monthTotals,
         transferTotals: transferTotals,
         directTotals: directTotals,
+        feeTotals: feeTotals,
         receivedUsdCents: receivedUsdCents,
         receivedZarCents: receivedZarCents,
         still: {
@@ -1048,6 +1082,10 @@ function createService(store, options) {
           receivedZarCents: allPos.receivedZarCents,
           outflowZarCents: allPos.outflowZarCents,
           outflowUsdCents: allPos.outflowUsdCents,
+          feeZarCents: allFeeZarCents,
+          feeUsdCents: allFeeUsdCents,
+          feeEurCents: allFeeEurCents,
+          feeCount: allFeeCount,
           stillZarCents: allPos.stillZarCents,
           stillUsdCents: allPos.stillUsdCents,
           ahead: allPos.ahead
@@ -1077,19 +1115,35 @@ function createService(store, options) {
         if (!entryType) return fail('bad_type', 'Choose Transfer to company account or Paid directly by Ari.');
       }
       return store.withLock(function () {
+        if (typeof store.ensureTableHeaders === 'function') store.ensureTableHeaders('CompanyLedger');
         if (input.id) {
           var existing = store.getLedger(input.id);
           if (!existing || existing.status !== 'active') return fail('not_found', 'That line was not found.');
+          var editedFee = resolveTransferFee(input, {
+            entryType: entryType,
+            isNew: false,
+            existing: existing,
+            eurToZar: currentEurZar()
+          });
+          if (!editedFee.ok) return fail(editedFee.error, editedFee.message);
           existing.date = input.date;
           existing.description = description;
           existing.zarCents = zar.cents;
           existing.monthKey = monthKey;
           existing.entryType = entryType;
+          existing.feeEurCents = editedFee.feeEurCents;
+          existing.feeZarCents = editedFee.feeZarCents;
           existing.updatedAt = nowIso();
           store.updateLedger(existing);
           audit(session, 'edit_ledger', 'ledger', existing.id, monthKey + ' ' + zar.cents);
           return { ok: true, id: existing.id };
         }
+        var createdFee = resolveTransferFee(input, {
+          entryType: entryType,
+          isNew: true,
+          eurToZar: currentEurZar()
+        });
+        if (!createdFee.ok) return fail(createdFee.error, createdFee.message);
         var line = {
           id: store.nextId('cmp'),
           date: input.date,
@@ -1100,7 +1154,9 @@ function createService(store, options) {
           status: 'active',
           createdAt: nowIso(),
           createdBy: String(session.telegramUserId),
-          updatedAt: nowIso()
+          updatedAt: nowIso(),
+          feeEurCents: createdFee.feeEurCents,
+          feeZarCents: createdFee.feeZarCents
         };
         store.insertLedger(line);
         audit(session, 'add_ledger', 'ledger', line.id, monthKey + ' ' + zar.cents);

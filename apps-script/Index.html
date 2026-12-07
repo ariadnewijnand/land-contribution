@@ -16,6 +16,7 @@
       --line:rgba(255,255,255,.08); --ok:#80cba3; --warn:#d5ad90; --bad:#dda29b;
       --banner-ok:rgba(63,158,110,.14); --banner-bad:rgba(189,124,108,.13);
       --track:#303034; --pill:#2b2b30; --green-tint:rgba(63,158,110,.15);
+      --owed:#c6b48a; --owed-bg:rgba(198,180,138,.14); --owed-line:rgba(198,180,138,.30);
     }
     :root[data-theme="light"] {
       color-scheme:light;
@@ -24,6 +25,7 @@
       --line:rgba(30,48,37,.10); --ok:#32744f; --warn:#916547; --bad:#a36258;
       --banner-ok:#eaf3eb; --banner-bad:#f6eae5; --track:#e5e9e3;
       --pill:#ecefea; --green-tint:#e5f1e8;
+      --owed:#7a6840; --owed-bg:#f3eee3; --owed-line:rgba(122,104,64,.22);
     }
     * { box-sizing:border-box; }
     html,body { margin:0; padding:0; }
@@ -192,6 +194,16 @@
     .company-still { padding-top:12px; margin-top:4px; border-top:1px solid var(--line); }
     .company-still .company-split-label { font-weight:500; color:var(--text); }
     .company-still-hint { font-size:11px; color:var(--hint); margin-top:6px; line-height:1.4; }
+    .company-owed { margin-top:10px; padding:14px 14px 13px; border-radius:14px; background:var(--owed-bg); border:1px solid var(--owed-line); }
+    .company-owed .company-in-label { margin-top:0; color:var(--owed); font-weight:650; letter-spacing:.06em; text-transform:uppercase; font-size:11px; }
+    .company-summary .received.owed-amount { color:var(--owed); }
+    .company-owed-note { font-size:13px; line-height:1.45; margin-top:10px; color:var(--text); }
+    .company-split-row.company-owed-row .company-split-label,
+    .company-split-row.company-owed-row .company-cumulative-label { color:var(--owed); font-weight:600; }
+    .company-split-row.company-owed-row .company-split-amount,
+    .company-split-row.company-owed-row .company-cumulative-amount { color:var(--owed); }
+    .transfer-fee { font-size:11px; color:var(--hint); margin-top:6px; line-height:1.45; }
+    #fee-field { margin-top:10px; }
     .transfer-description { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
     .receipt-open { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; padding:0; border-radius:8px; background:var(--secondary); border:1px solid var(--line); color:var(--text); }
     .receipt-glyph { width:18px; height:18px; display:block; }
@@ -785,7 +797,11 @@
       if (isDirect && line.hasReceipt) actions += '<button class="secondary" type="button" data-action="replace-receipt" data-id="' + esc(line.id) + '">Replace receipt</button><button class="danger" type="button" data-action="remove-receipt" data-id="' + esc(line.id) + '">Remove receipt</button>';
       actions += '<button class="danger" type="button" data-action="void-line" data-id="' + esc(line.id) + '">Remove</button></div>';
     }
-    return '<article class="transfer"><div class="transfer-main"><div><p class="transfer-date">' + esc(shownDate(line.date)) + ' · ' + esc(line.monthKey) + ' · ' + esc(isDirect ? 'Paid directly by Ari' : 'Transfer to company account') + '</p><h3 class="transfer-description">' + esc(line.description) + icon + '</h3></div><div class="transfer-amount">' + esc(zar(line.zarCents)) + '<small>' + esc(usd(line.usdCents)) + '</small></div></div>' +
+    var feeNote = '';
+    if (!isDirect && line.feeZarCents > 0) {
+      feeNote = '<p class="transfer-fee">Transfer fee paid by Ari' + (line.feeEurCents ? ' · €' + esc(moneyInput(line.feeEurCents)) : '') + ' · ' + esc(zar(line.feeZarCents)) + '</p>';
+    }
+    return '<article class="transfer"><div class="transfer-main"><div><p class="transfer-date">' + esc(shownDate(line.date)) + ' · ' + esc(line.monthKey) + ' · ' + esc(isDirect ? 'Paid directly by Ari' : 'Transfer to company account') + '</p><h3 class="transfer-description">' + esc(line.description) + icon + '</h3>' + feeNote + '</div><div class="transfer-amount">' + esc(zar(line.zarCents)) + '<small>' + esc(usd(line.usdCents)) + '</small></div></div>' +
       actions + '</article>';
   }
   function receiptLightboxHtml() {
@@ -882,24 +898,68 @@
       showSaveOk(successMessage || 'Receipt saved.', 'ledger');
     }, failNet);
   }
+  function companyOwedHero(ledger) {
+    if (!ledger) return null;
+    var overall = ledger.overall;
+    if (overall && overall.ahead) {
+      return { zarCents: Math.abs(overall.zarCents || 0), usdCents: overall.usdCents || 0, scope: 'overall' };
+    }
+    var still = ledger.still || {};
+    var hasEarlier = !!(ledger.hasEarlierMonths || (ledger.carryover && ledger.carryover.present));
+    if (still.ahead && !hasEarlier) {
+      return { zarCents: Math.abs(still.zarCents || 0), usdCents: still.usdCents || 0, scope: 'month' };
+    }
+    var all = ledger.all;
+    if (all && all.ahead && !hasEarlier) {
+      return { zarCents: Math.abs(all.stillZarCents || 0), usdCents: all.stillUsdCents || 0, scope: 'all' };
+    }
+    return null;
+  }
+  function companyStillLabel(kind, ahead) {
+    if (kind === 'month') return ahead ? 'Owed to Ari this month' : 'Still to transfer this month';
+    if (kind === 'overall') return ahead ? 'Owed to Ari overall' : 'Still to transfer overall';
+    return ahead ? 'Owed to Ari' : 'Still to transfer';
+  }
+  function companyHeroHtml(ledger) {
+    var owed = companyOwedHero(ledger);
+    if (owed) {
+      return '<div class="company-owed"><p class="company-in-label">Owed to Ari</p>' +
+        '<p class="received owed-amount">' + esc(zar(owed.zarCents)) + '</p>' +
+        '<p class="company-total-usd">' + esc(usd(owed.usdCents)) + '</p>' +
+        '<p class="company-owed-note">Ari has paid ' + esc(zar(owed.zarCents)) + ' more than came in. This will be settled from future contributions.</p></div>';
+    }
+    return '<p class="company-in-label">Came in this month</p>' +
+      '<p class="received">' + esc(zar(ledger.receivedZarCents || 0)) + '</p>' +
+      '<p class="company-total-usd">' + esc(usd(ledger.receivedUsdCents || 0)) + '</p>' +
+      '<p class="tiny">Confirmed contributions, converted to rand at the fixed rate (1 rand = ' + esc(ledger.fx) + ' dollars).</p>';
+  }
   function companySplitHtml(ledger) {
     var transferTotals = ledger.transferTotals || { zarCents: 0, usdCents: 0 };
     var directTotals = ledger.directTotals || { zarCents: 0, usdCents: 0 };
     var still = ledger.still || { zarCents: 0, usdCents: 0, ahead: false };
-    var stillLabel = still.ahead ? 'Advanced by Ari this month' : 'Still to transfer this month';
+    var stillLabel = companyStillLabel('month', still.ahead);
+    var stillClass = still.ahead ? ' company-owed-row' : '';
     var carry = ledger.carryover || {};
     var carryZar = Number(carry.zarCents);
     var showCarry = !!(ledger.hasEarlierMonths || carry.present) && isFinite(carryZar) && carryZar !== 0;
-    var html = '<div class="company-split">' +
-      '<div class="company-split-row"><span class="company-split-label">Minus Transferred</span>' + companyAmountStack(transferTotals.zarCents, transferTotals.usdCents) + '</div>' +
-      '<div class="company-split-row"><span class="company-split-label">Minus Paid directly by Ari</span>' + companyAmountStack(directTotals.zarCents, directTotals.usdCents) + '</div>' +
-      '<div class="company-split-row company-still"><span class="company-split-label">' + stillLabel + '</span>' + companyAmountStack(still.zarCents, still.usdCents) + '</div>';
+    var html = '<div class="company-split">';
+    if (companyOwedHero(ledger)) {
+      html += '<div class="company-split-row"><span class="company-split-label">Came in this month</span>' + companyAmountStack(ledger.receivedZarCents, ledger.receivedUsdCents) + '</div>';
+    }
+    var feeTotals = ledger.feeTotals || { zarCents: 0, usdCents: 0 };
+    html += '<div class="company-split-row"><span class="company-split-label">Minus Transferred</span>' + companyAmountStack(transferTotals.zarCents, transferTotals.usdCents) + '</div>' +
+      '<div class="company-split-row"><span class="company-split-label">Minus Paid directly by Ari</span>' + companyAmountStack(directTotals.zarCents, directTotals.usdCents) + '</div>';
+    if (feeTotals.zarCents > 0) {
+      html += '<div class="company-split-row"><span class="company-split-label">Minus Transfer fees paid by Ari</span>' + companyAmountStack(feeTotals.zarCents, feeTotals.usdCents) + '</div>';
+    }
+    html += '<div class="company-split-row company-still' + stillClass + '"><span class="company-split-label">' + stillLabel + '</span>' + companyAmountStack(still.zarCents, still.usdCents) + '</div>';
     if (showCarry) {
       var carryLabel = carry.ahead ? 'Advanced by Ari in previous months' : 'Still to transfer from earlier months';
       var overall = ledger.overall || { zarCents: 0, usdCents: 0, ahead: false };
-      var overallLabel = overall.ahead ? 'Advanced by Ari overall' : 'Still to transfer overall';
+      var overallLabel = companyStillLabel('overall', overall.ahead);
+      var overallClass = overall.ahead ? ' company-owed-row' : '';
       html += '<div class="company-split-row"><span class="company-split-label">' + carryLabel + '</span>' + companyAmountStack(carry.zarCents, carry.usdCents) + '</div>' +
-        '<div class="company-split-row company-still"><span class="company-split-label">' + overallLabel + '</span>' + companyAmountStack(overall.zarCents, overall.usdCents) + '</div>';
+        '<div class="company-split-row company-still' + overallClass + '"><span class="company-split-label">' + overallLabel + '</span>' + companyAmountStack(overall.zarCents, overall.usdCents) + '</div>';
     }
     return html + '</div>';
   }
@@ -916,6 +976,15 @@
     var editor = '';
     if (admin) {
       var directOn = (form.entryType || 'transfer') === 'direct';
+      var feeEurValue = '';
+      var feeZarValue = '';
+      if (form.id) {
+        feeEurValue = form.feeEur != null ? String(form.feeEur) : '';
+        feeZarValue = form.feeZar != null ? String(form.feeZar) : '';
+      } else {
+        feeEurValue = form.feeEur != null && String(form.feeEur) !== '' ? String(form.feeEur) : String(ledger.defaultFeeEur || 18);
+        feeZarValue = form.feeZar != null && String(form.feeZar) !== '' ? String(form.feeZar) : (ledger.suggestedFeeZarCents != null ? moneyInput(ledger.suggestedFeeZarCents) : '');
+      }
       editor = '<section class="card"><h2>' + (form.id ? 'Edit a line' : 'Add a line') + '</h2>' + formStatusHtml('ledger') + '<form data-form="ledger">' +
         '<input type="hidden" name="id" value="' + esc(form.id || '') + '">' +
         '<label for="cdate">Date</label><input id="cdate" name="date" type="date" required value="' + esc(form.date || todaySast()) + '"' + (state.busy ? ' disabled' : '') + '>' +
@@ -930,25 +999,34 @@
         '<input id="creceipt" name="receiptFile" type="file" accept="image/*"' + (state.busy ? ' disabled' : '') + '>' +
         (state.pendingReceipt ? '<p class="tiny">Photo ready to save.</p>' : '<p class="tiny">Take a photo or choose one. It is resized on this phone before it is saved.</p>') +
         '</div>' +
+        '<div id="fee-field"' + (directOn ? ' hidden' : '') + '><label for="cfeeEur">Transfer fee paid by Ari, in euros</label>' +
+        '<input id="cfeeEur" name="feeEur" inputmode="decimal" placeholder="18" value="' + esc(feeEurValue) + '"' + (state.busy ? ' disabled' : '') + '>' +
+        '<label for="cfeeZar">Fee in rand</label>' +
+        '<input id="cfeeZar" name="feeZar" inputmode="decimal" placeholder="339.42" value="' + esc(feeZarValue) + '"' + (state.busy ? ' disabled' : '') + '>' +
+        '<p class="tiny">This is the bank fee for sending this transfer. The default is €18. Set both to 0 if this transfer shared a fee with another, or if the fee is already recorded.</p></div>' +
         '<button class="primary" type="submit"' + (state.busy ? ' disabled' : '') + '>' + (state.busy ? 'Saving…' : (form.id ? 'Save changes' : 'Add line')) + '</button></form>' +
         (form.id ? '<button class="secondary" type="button" data-action="cancel-line">Cancel edit</button>' : '') +
         '<p class="tiny">Dollars use a fixed rate: 1 rand = ' + esc(ledger.fx) + ' dollars. Changing the rate updates these dollar amounts. It does not change anyone\'s contribution.</p></section>';
     }
 
     var all = ledger.all || {};
+    var allFeeZar = all.feeZarCents || 0;
+    var allFeeUsd = all.feeUsdCents || 0;
     var allOutZar = all.outflowZarCents != null ? all.outflowZarCents : (ledger.cumulative && ledger.cumulative.zarCents || 0);
     var allOutUsd = all.outflowUsdCents != null ? all.outflowUsdCents : (ledger.cumulative && ledger.cumulative.usdCents || 0);
-    var allStillLabel = all.ahead ? 'Advanced by Ari' : 'Still to transfer';
+    var allMovedZar = allOutZar - allFeeZar;
+    var allMovedUsd = allOutUsd - allFeeUsd;
+    var allStillLabel = companyStillLabel('all', all.ahead);
+    var allStillClass = all.ahead ? ' company-owed-row' : '';
     return body + '<section class="card company-summary"><h2>Money to the company</h2>' +
       '<div class="company-month"><p class="company-period">This month · ' + esc(state.boot.month && state.boot.month.label || state.monthKey) + '</p>' +
-      '<p class="company-in-label">Came in this month</p>' +
-      '<p class="received">' + esc(zar(ledger.receivedZarCents || 0)) + '</p><p class="company-total-usd">' + esc(usd(ledger.receivedUsdCents || 0)) + '</p>' +
-      '<p class="tiny">Confirmed contributions, converted to rand at the fixed rate (1 rand = ' + esc(ledger.fx) + ' dollars).</p></div>' +
+      companyHeroHtml(ledger) + '</div>' +
       companySplitHtml(ledger) +
       '<div class="company-cumulative"><p class="company-cumulative-heading">All months</p>' +
       '<div class="company-split-row"><span class="company-cumulative-label">Came in (all confirmed contributions)</span><span class="company-cumulative-amount">' + companyMidDot(all.receivedZarCents, all.receivedUsdCents) + '</span></div>' +
-      '<div class="company-split-row"><span class="company-cumulative-label">Transferred or paid directly</span><span class="company-cumulative-amount">' + companyMidDot(allOutZar, allOutUsd) + '</span></div>' +
-      '<div class="company-split-row company-still"><span class="company-cumulative-label">' + allStillLabel + '</span><span class="company-cumulative-amount">' + companyMidDot(all.stillZarCents, all.stillUsdCents) + '</span></div></div></section>' +
+      '<div class="company-split-row"><span class="company-cumulative-label">Transferred or paid directly</span><span class="company-cumulative-amount">' + companyMidDot(allMovedZar, allMovedUsd) + '</span></div>' +
+      (allFeeZar > 0 ? '<div class="company-split-row"><span class="company-cumulative-label">Transfer fees paid by Ari</span><span class="company-cumulative-amount">' + companyMidDot(allFeeZar, allFeeUsd) + '</span></div>' : '') +
+      '<div class="company-split-row company-still' + allStillClass + '"><span class="company-cumulative-label">' + allStillLabel + '</span><span class="company-cumulative-amount">' + companyMidDot(all.stillZarCents, all.stillUsdCents) + '</span></div></div></section>' +
       '<section class="sheet"><div class="section-heading"><h2>Transfers &amp; cash spends</h2></div>' +
       (lines || '<p>No transfers or farm spends for this view yet.</p>') + '</section>' + editor + receiptLightboxHtml() + '<input id="receipt-pick" class="receipt-file" type="file" accept="image/*" tabindex="-1" aria-hidden="true">' + nav();
   }
@@ -1597,7 +1675,9 @@
             description: lines[i].description,
             zar: moneyInput(lines[i].zarCents),
             monthKey: lines[i].monthKey,
-            entryType: lines[i].entryType === 'direct' ? 'direct' : 'transfer'
+            entryType: lines[i].entryType === 'direct' ? 'direct' : 'transfer',
+            feeEur: lines[i].feeEurCents ? moneyInput(lines[i].feeEurCents) : '',
+            feeZar: lines[i].feeZarCents ? moneyInput(lines[i].feeZarCents) : ''
           };
         }
       }
@@ -1674,6 +1754,8 @@
         var box = document.getElementById('receipt-field');
         if (box) box.hidden = target.value !== 'direct';
         if (target.value !== 'direct') state.pendingReceipt = null;
+        var feeBox = document.getElementById('fee-field');
+        if (feeBox) feeBox.hidden = target.value === 'direct';
         return;
       }
       if (target.id === 'creceipt' || target.id === 'receipt-pick') {
